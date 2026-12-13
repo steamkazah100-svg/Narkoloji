@@ -1,0 +1,2187 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="theme-color" content="#0f171a" />
+  <link rel="manifest" href="manifest.json" />
+  <title>НАРКОЛОГИЯ — Приёмный покой</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap');
+
+    :root {
+      --bg-dark: #0f171a;
+      --tile-dark: #16262b;
+      --tile-light: #1c3138;
+      --panel-bg: #121e22;
+      --border-pixel: #385863;
+      --accent-green: #38d973;
+      --accent-amber: #f5b942;
+      --accent-red: #ef4444;
+      --accent-cyan: #38bdf8;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    body {
+      margin: 0;
+      padding: 0;
+      background: #080d0f;
+      color: #e2f1f5;
+      font-family: 'VT323', monospace;
+      overflow: hidden;
+      height: 100dvh;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+    }
+
+    .pixel-font {
+      font-family: 'Press Start 2P', monospace;
+    }
+
+    .vt-font {
+      font-family: 'VT323', monospace;
+    }
+
+    .phone-shell {
+      width: 100%;
+      max-width: 440px;
+      height: 100dvh;
+      max-height: 900px;
+      background: var(--bg-dark);
+      border-left: 3px solid var(--border-pixel);
+      border-right: 3px solid var(--border-pixel);
+      display: flex;
+      flex-direction: column;
+      position: relative;
+      overflow: hidden;
+      box-shadow: 0 0 40px rgba(0, 0, 0, 0.9);
+    }
+
+    .pixel-box {
+      background: var(--panel-bg);
+      border: 2px solid var(--border-pixel);
+      box-shadow: inset 0 0 0 2px #0a1114;
+    }
+
+    .pixel-btn {
+      border: 2px solid #4d7887;
+      background: #1a2d33;
+      color: #e2f1f5;
+      box-shadow: 0 3px 0 #091012;
+      transition: transform 0.06s, box-shadow 0.06s, background 0.1s;
+      cursor: pointer;
+    }
+
+    .pixel-btn:active:not(:disabled) {
+      transform: translateY(2px);
+      box-shadow: 0 1px 0 #091012;
+    }
+
+    .pixel-btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .pixel-btn.active-tab {
+      background: #25444d;
+      border-color: var(--accent-cyan);
+      color: #ffffff;
+    }
+
+    canvas {
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+    }
+
+    @keyframes shake {
+      0%, 100% { transform: translate(0, 0); }
+      20% { transform: translate(-4px, 2px); }
+      40% { transform: translate(4px, -2px); }
+      60% { transform: translate(-3px, -2px); }
+      80% { transform: translate(3px, 2px); }
+    }
+
+    .shake-violent {
+      animation: shake 0.28s infinite;
+    }
+
+    .scanlines {
+      background: linear-gradient(
+        rgba(18, 16, 16, 0) 50%,
+        rgba(0, 0, 0, 0.14) 50%
+      );
+      background-size: 100% 4px;
+      pointer-events: none;
+    }
+
+    .scrollbar-thin::-webkit-scrollbar {
+      width: 4px;
+    }
+    .scrollbar-thin::-webkit-scrollbar-thumb {
+      background: #385863;
+    }
+  </style>
+</head>
+<body>
+  <div id="app" class="phone-shell">
+    <!-- CRT Scanline overlay -->
+    <div class="scanlines absolute inset-0 z-40"></div>
+
+    <!-- TOP HUD -->
+    <header id="hud" class="hidden bg-[#0c1417] border-b-2 border-[#385863] px-2.5 py-2 z-20 shrink-0">
+      <div class="flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2">
+          <span id="hud-mode" class="pixel-font text-[9px] text-[#38bdf8] bg-[#162830] px-1.5 py-1 border border-[#2d4e5c]">СМЕНА 1</span>
+          <span id="hud-clock" class="pixel-font text-[10px] text-[#38d973]">20:00</span>
+        </div>
+        <div class="flex items-center gap-1.5">
+          <div class="flex items-center gap-1 bg-[#0f1f24] px-1.5 py-0.5 border border-[#2d4e5c]" title="Энергия дежурного">
+            <span class="text-xs text-[#f5b942]">⚡</span>
+            <span id="hud-energy" class="pixel-font text-[9px] text-[#f5b942]">100%</span>
+          </div>
+          <div id="hud-strikes" class="flex items-center gap-1 bg-[#1a1114] px-2 py-0.5 border border-[#5c2626]" title="Выговоры от врача">
+            <span class="text-xs text-[#f87171]">ВЫГ:</span>
+            <span id="strikes-dots" class="pixel-font text-[9px] text-[#ef4444]">0/3</span>
+          </div>
+          <button id="btn-protocol" class="pixel-btn px-2 py-0.5 text-sm font-bold text-[#f5b942]" title="Памятка врача">?</button>
+          <button id="btn-mute" class="pixel-btn px-2 py-0.5 text-sm" title="Звук">🔊</button>
+        </div>
+      </div>
+      <div class="flex items-center justify-between mt-1 text-base leading-none text-[#8fb3bf]">
+        <span id="hud-role">Медсестра Алина</span>
+        <span id="hud-junior-status" class="text-xs text-[#f5b942] hidden">🐢 Младшая уводит медленно</span>
+        <span>Принято: <strong id="hud-score" class="text-[#e2f1f5]">0</strong></span>
+      </div>
+    </header>
+
+    <!-- MAIN VIEWPORT -->
+    <main class="relative flex-1 flex flex-col overflow-hidden">
+      <!-- TITLE / MENU SCREEN -->
+      <section id="screen-menu" class="flex-1 flex flex-col justify-between p-4 overflow-y-auto scrollbar-thin z-10">
+        <div class="text-center mt-2">
+          <div class="inline-block px-2 py-1 bg-[#1b323a] border border-[#385863] text-[#38d973] text-sm tracking-wider mb-2">
+            ГОРОДСКАЯ КЛИНИКА №4
+          </div>
+          <h1 class="pixel-font text-2xl text-[#e2f1f5] tracking-tight leading-snug drop-shadow-[0_3px_0_#000]">
+            НАРКОЛОГИЯ
+          </h1>
+          <p class="text-lg text-[#94b8c4] mt-1">Ночной приёмный покой • 16-bit</p>
+        </div>
+
+        <!-- Character Selection -->
+        <div class="my-3">
+          <div class="pixel-font text-[9px] text-[#f5b942] mb-2 uppercase">1. Выбери дежурного:</div>
+          <div class="grid grid-cols-2 gap-2.5">
+            <button id="pick-nurse" class="pixel-btn p-2.5 text-left flex flex-col justify-between active-tab">
+              <div>
+                <div class="flex items-center justify-between">
+                  <span class="pixel-font text-[9px] text-[#38bdf8]">МЕДСЕСТРА</span>
+                  <span class="text-lg">👩‍⚕️</span>
+                </div>
+                <div class="text-lg font-bold text-white mt-0.5">Алина</div>
+              </div>
+              <div class="text-sm text-[#a6c8d4] leading-tight mt-1.5">
+                • <b>Острый глаз</b>: подсказки в паспорте и обыске<br>
+                • <b>Лёгкая рука</b>: проще забор крови
+              </div>
+            </button>
+
+            <button id="pick-orderly" class="pixel-btn p-2.5 text-left flex flex-col justify-between">
+              <div>
+                <div class="flex items-center justify-between">
+                  <span class="pixel-font text-[9px] text-[#38d973]">МЕДБРАТ</span>
+                  <span class="text-lg">👨‍⚕️</span>
+                </div>
+                <div class="text-lg font-bold text-white mt-0.5">Макс</div>
+              </div>
+              <div class="text-sm text-[#a6c8d4] leading-tight mt-1.5">
+                • <b>Хватка</b>: +35% времени на буйных и вязках<br>
+                • <b>Нервы</b>: 4 выговора вместо 3
+              </div>
+            </button>
+          </div>
+        </div>
+
+        <!-- Mode Selection -->
+        <div class="space-y-2.5 mb-2">
+          <div class="pixel-font text-[9px] text-[#f5b942] uppercase">2. Режим игры:</div>
+          <button id="btn-start-story" class="pixel-btn w-full p-3 text-left flex items-center justify-between bg-[#1b363f] border-[#38bdf8]">
+            <div>
+              <div class="pixel-font text-[10px] text-white">СЮЖЕТНАЯ КАМПАНИЯ</div>
+              <div class="text-base text-[#9ec3cf] mt-0.5">7 ночей: кризы ≥200, судороги, санитары и финал</div>
+            </div>
+            <span class="pixel-font text-xs text-[#38bdf8]">▶</span>
+          </button>
+
+          <button id="btn-start-endless" class="pixel-btn w-full p-3 text-left flex items-center justify-between bg-[#1b2e26] border-[#38d973]">
+            <div>
+              <div class="pixel-font text-[10px] text-white">БЕСКОНЕЧНАЯ СМЕНА</div>
+              <div class="text-base text-[#a3d4b8] mt-0.5">Доживи до 08:00 без 3 выговоров от врача</div>
+            </div>
+            <span class="pixel-font text-xs text-[#38d973]">∞</span>
+          </button>
+        </div>
+
+        <div class="pixel-box p-2 text-sm text-[#89aab5] text-center leading-tight">
+          АД 150–199 → Каптоприл • АД ≥200 → Магнезия в/в • Судороги → Вязки → Противосудорожные → Седация
+        </div>
+      </section>
+
+      <!-- STORY BRIEFING / SHIFT TRANSITION OVERLAY -->
+      <section id="screen-briefing" class="hidden flex-1 flex flex-col justify-between p-4 z-20 bg-[#0d1619]">
+        <div class="pixel-box p-3.5 flex-1 flex flex-col justify-between">
+          <div>
+            <div id="brief-tag" class="pixel-font text-[9px] text-[#f5b942] mb-2">СЮЖЕТ • НОЧЬ 1</div>
+            <h2 id="brief-title" class="pixel-font text-sm text-white leading-relaxed mb-3">Стажировка</h2>
+            <div class="flex items-start gap-3 mb-3 bg-[#0a1214] p-2.5 border border-[#2a424a]">
+              <div class="text-3xl shrink-0">🩺</div>
+              <div>
+                <div class="text-sm text-[#38bdf8] font-bold">Виктор Сергеевич (старший врач):</div>
+                <p id="brief-text" class="text-lg text-[#d4e8ef] leading-snug mt-1"></p>
+              </div>
+            </div>
+            <div id="brief-objectives" class="text-base text-[#9bc0cc] space-y-1 bg-[#101c20] p-2.5 border border-[#253b42]"></div>
+          </div>
+
+          <button id="btn-begin-shift" class="pixel-btn w-full py-3 mt-4 pixel-font text-[11px] bg-[#1e4033] border-[#38d973] text-white">
+            НАЧАТЬ СМЕНУ
+          </button>
+        </div>
+      </section>
+
+      <!-- GAMEPLAY SCREEN -->
+      <section id="screen-game" class="hidden flex-1 flex flex-col overflow-hidden z-10">
+        <!-- Scene Canvas (Patient + Hospital Room) -->
+        <div id="stage-wrap" class="relative h-[40%] min-h-[210px] bg-[#101c20] border-b-2 border-[#385863] shrink-0">
+          <canvas id="game-canvas" class="w-full h-full block"></canvas>
+
+          <!-- Doctor Intercom Banner -->
+          <div id="doctor-banner" class="hidden absolute top-2 left-2 right-2 bg-[#2b1414]/95 border-2 border-[#ef4444] px-2.5 py-1.5 text-base leading-tight text-white shadow-lg">
+            <span class="pixel-font text-[8px] text-[#fca5a5] block mb-0.5">НАЗНАЧЕНИЕ / РАЦИЯ:</span>
+            <span id="doctor-banner-text"></span>
+          </div>
+
+          <!-- Violent Timer Bar -->
+          <div id="violent-bar-wrap" class="hidden absolute bottom-2 left-2 right-2 bg-[#1a0b0b] border-2 border-[#ef4444] p-1 z-10">
+            <div class="flex justify-between text-xs text-[#fca5a5] px-1 mb-0.5">
+              <span id="violent-label" class="pixel-font text-[8px]">⚠ БУЙСТВО! СРОЧНО СЕДАЦИЮ!</span>
+              <span id="violent-timer-text" class="pixel-font text-[8px]">5.0s</span>
+            </div>
+            <div class="w-full h-2 bg-[#3b1212]">
+              <div id="violent-bar-fill" class="h-full bg-[#ef4444] transition-all duration-100" style="width: 100%"></div>
+            </div>
+          </div>
+
+          <!-- Patient Speech Bubble -->
+          <div id="speech-bubble" class="absolute bottom-2 left-2 right-2 bg-[#0d1619]/95 border-2 border-[#4d7887] px-2.5 py-1.5 text-base leading-tight text-[#e2f1f5]">
+            <span id="patient-name-tag" class="text-[#f5b942] font-bold">Пациент:</span>
+            <span id="patient-quote" class="ml-1">«...»</span>
+          </div>
+        </div>
+
+        <!-- Interactive Desk / Tool Workspace -->
+        <div id="desk-area" class="flex-1 bg-[#121e22] p-2.5 overflow-y-auto scrollbar-thin flex flex-col justify-between">
+          <div id="tool-panel" class="flex-1 flex flex-col">
+            <!-- Dynamic Tool UI renders here -->
+          </div>
+
+          <!-- Admit / Action Footer -->
+          <div id="admit-footer" class="pt-2 mt-2 border-t border-[#294048] flex items-center gap-2 shrink-0">
+            <button id="btn-admit" class="pixel-btn flex-1 py-2.5 pixel-font text-[10px] bg-[#1c3d2e] border-[#38d973] text-white">
+              ✓ В ПАЛАТУ
+            </button>
+          </div>
+        </div>
+
+        <!-- Bottom Tool Carousel -->
+        <nav id="tool-bar" class="bg-[#0b1215] border-t-2 border-[#385863] grid grid-cols-6 gap-1 p-1.5 shrink-0">
+          <button data-tool="passport" class="tool-tab pixel-btn py-1.5 flex flex-col items-center justify-center active-tab">
+            <span class="text-lg leading-none">🪪</span>
+            <span class="text-[11px] leading-none mt-0.5">Паспорт</span>
+          </button>
+          <button data-tool="breath" class="tool-tab pixel-btn py-1.5 flex flex-col items-center justify-center">
+            <span class="text-lg leading-none">🌬️</span>
+            <span class="text-[11px] leading-none mt-0.5">Выдох</span>
+          </button>
+          <button data-tool="vitals" class="tool-tab pixel-btn py-1.5 flex flex-col items-center justify-center">
+            <span class="text-lg leading-none">💓</span>
+            <span class="text-[11px] leading-none mt-0.5">ЭКГ/Манип</span>
+          </button>
+          <button data-tool="meds" class="tool-tab pixel-btn py-1.5 flex flex-col items-center justify-center">
+            <span class="text-lg leading-none">💊</span>
+            <span class="text-[11px] leading-none mt-0.5">Табл/Кап</span>
+          </button>
+          <button data-tool="search" class="tool-tab pixel-btn py-1.5 flex flex-col items-center justify-center">
+            <span class="text-lg leading-none">🔍</span>
+            <span class="text-[11px] leading-none mt-0.5">Обыск</span>
+          </button>
+          <button data-tool="procedures" class="tool-tab pixel-btn py-1.5 flex flex-col items-center justify-center">
+            <span class="text-lg leading-none">💉</span>
+            <span class="text-[11px] leading-none mt-0.5">Укол/Кровь</span>
+          </button>
+        </nav>
+      </section>
+
+      <!-- GAME OVER / VICTORY SCREEN -->
+      <section id="screen-end" class="hidden flex-1 flex flex-col justify-center p-4 z-20 bg-[#0c1417]/95">
+        <div class="pixel-box p-4 text-center">
+          <div id="end-icon" class="text-4xl mb-2">📋</div>
+          <h2 id="end-title" class="pixel-font text-sm text-white leading-relaxed mb-2">СМЕНА ОКОНЧЕНА</h2>
+          <p id="end-desc" class="text-lg text-[#b3d1db] leading-snug mb-4"></p>
+          <div class="bg-[#0a1114] border border-[#2c464f] p-2.5 mb-4 text-base text-left space-y-1">
+            <div class="flex justify-between"><span>Принято пациентов:</span><strong id="end-count" class="text-[#38d973]">0</strong></div>
+            <div class="flex justify-between"><span>Выговоров врача:</span><strong id="end-strikes" class="text-[#ef4444]">0</strong></div>
+          </div>
+          <div class="flex flex-col gap-2">
+            <button id="btn-next-or-retry" class="pixel-btn w-full py-2.5 pixel-font text-[10px] bg-[#1e4033] border-[#38d973] text-white">
+              ЗАНОВО
+            </button>
+            <button id="btn-to-menu" class="pixel-btn w-full py-2 pixel-font text-[9px]">
+              В ГЛАВНОЕ МЕНЮ
+            </button>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- TOAST FEEDBACK -->
+    <div id="toast" class="hidden absolute top-14 left-3 right-3 z-50 pixel-box px-3 py-2 text-base text-center shadow-xl pointer-events-none"></div>
+
+    <!-- PROTOCOL MODAL -->
+    <div id="modal-protocol" class="hidden absolute inset-0 z-50 bg-black/80 flex items-center justify-center p-4">
+      <div class="pixel-box w-full max-w-sm p-3.5 bg-[#101c20] max-h-[85dvh] overflow-y-auto scrollbar-thin">
+        <div class="flex justify-between items-center border-b border-[#385863] pb-2 mb-2">
+          <span class="pixel-font text-[10px] text-[#f5b942]">ПАМЯТКА ПРИЁМНОГО ПОКОЯ</span>
+          <button id="btn-close-protocol" class="pixel-btn px-2 py-0.5 text-sm">✕</button>
+        </div>
+        <ul class="text-base text-[#cfe4eb] space-y-1.5 leading-snug">
+          <li>• <b>Выдох:</b> до <b>1.0‰</b> — норма. Если врал — отметь <b>«Врёт»</b>. При <b>&gt;2.0‰</b> дай <b>Тиамин + Сорбент</b>.</li>
+          <li>• <b>Давление (АД):</b> 120/80 норма; 121–149 не трогаем; <b>150–199</b> — <b>Каптоприл</b>; <b>≥200</b> (напр. 200/110) — <b>Магнезия в/в струйно</b>!</li>
+          <li>• <b>Пульс:</b> 60–80 норма; <b>&gt;100</b> — <b>Анаприлин</b>.</li>
+          <li>• <b>Судорожный синдром:</b> строгий порядок: <b>1) На вязки</b> → <b>2) Противосудорожные</b> → <b>3) Седация</b>!</li>
+          <li>• <b>Санитары заняты/травма:</b> если санитар убежал в палату или повредил руку — вяжи пациента <b>сам в мини-игре</b> (попади <b>2 раза</b> по бегунку!).</li>
+          <li>• <b>Наркоман (0.0‰ + чешется + бред):</b> бери <b>ХТИ</b>. Если грязно — <b>Капельница + Противосудорожные + Вязки + осмотр носков</b>!</li>
+          <li>• <b>Буйство:</b> бред → Седация. Жёсткое → Санитары + Седация (особо буйным <b>2 укола</b>). Спокойному нельзя!</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // ================= AUDIO ENGINE (Web Audio API Retro SFX) =================
+    const SFX = (() => {
+      let ctx = null;
+      let muted = false;
+
+      function ensureCtx() {
+        if (!ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (AudioCtx) ctx = new AudioCtx();
+        }
+        if (ctx && ctx.state === 'suspended') {
+          ctx.resume().catch(() => {});
+        }
+      }
+
+      function tone(freq, duration = 0.08, type = 'square', gainVal = 0.07, delay = 0) {
+        if (muted) return;
+        ensureCtx();
+        if (!ctx) return;
+        const now = ctx.currentTime + delay;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, now);
+        gain.gain.setValueAtTime(gainVal, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + duration);
+      }
+
+      return {
+        toggleMute() {
+          muted = !muted;
+          return muted;
+        },
+        isMuted: () => muted,
+        click: () => tone(520, 0.04, 'square', 0.05),
+        beep: () => tone(880, 0.07, 'square', 0.06),
+        pill: () => { tone(440, 0.05, 'triangle', 0.07); tone(660, 0.07, 'triangle', 0.07, 0.05); },
+        wash: () => { tone(300, 0.06, 'sawtooth', 0.04); tone(380, 0.08, 'triangle', 0.05, 0.05); },
+        restrain: () => { tone(240, 0.09, 'square', 0.08); tone(180, 0.1, 'square', 0.08, 0.06); },
+        success: () => {
+          tone(523, 0.07, 'square', 0.06, 0);
+          tone(659, 0.07, 'square', 0.06, 0.07);
+          tone(784, 0.12, 'square', 0.07, 0.14);
+        },
+        error: () => {
+          tone(220, 0.12, 'sawtooth', 0.09, 0);
+          tone(165, 0.18, 'sawtooth', 0.09, 0.12);
+        },
+        alarm: () => {
+          tone(700, 0.08, 'square', 0.07, 0);
+          tone(520, 0.08, 'square', 0.07, 0.09);
+        }
+      };
+    })();
+
+    // ================= GAME DATA & STORY =================
+    const STORY_SHIFTS = [
+      {
+        shift: 1,
+        title: 'Ночь 1: Стажировка',
+        brief: 'Заступаешь в приёмный покой. Проверяй паспорт, бери выдох, смотри давление и пульс. Если несёт бред — коли седацию, а спокойных не трогай!',
+        objectives: ['• Принять 4 пациентов', '• Не набрать 3 выговора', '• Освоить тонометр, таблетки и алкотестер'],
+        count: 4,
+        allowBlood: false,
+        allowHti: false,
+        allowHardViolent: false,
+        allowDelirium: true,
+        allowAddict: false,
+        allowSeizure: false,
+        allowOrderlyEvent: false,
+        allowContraband: true,
+        specialTag: 'intro'
+      },
+      {
+        shift: 2,
+        title: 'Ночь 2: «Литр пива» и ХТИ',
+        brief: 'Сегодня пятница. Лгунам с выдохом >2.0‰ давай Тиамин + Сорбент. А если придёт кто-то по нолям, но чешется и с галлюцинациями — сразу бери ХТИ!',
+        objectives: ['• Принять 5 пациентов', '• Выявлять наркоманов (0.0‰ + ХТИ)', '• Ставить капельницу и противосудорожные при грязном ХТИ'],
+        count: 5,
+        allowBlood: true,
+        allowHti: true,
+        allowHardViolent: true,
+        allowDelirium: true,
+        allowAddict: true,
+        allowSeizure: false,
+        allowOrderlyEvent: false,
+        allowContraband: true,
+        specialTag: 'liars'
+      },
+      {
+        shift: 3,
+        title: 'Ночь 3: Криз ≥200 и судороги',
+        brief: 'Пошла тяжёлая волна! У некоторых давление за 200 — тут таблетка не спасёт, коли Магнезию в/в струйно! А при судорогах строго: вязки → противосудорожные → седация!',
+        objectives: ['• Принять 5 пациентов', '• Колоть Магнезию в/в при АД ≥200', '• Купировать судороги в правильном порядке'],
+        count: 5,
+        allowBlood: true,
+        allowHti: true,
+        allowHardViolent: true,
+        allowDelirium: true,
+        allowAddict: true,
+        allowSeizure: true,
+        allowOrderlyEvent: true,
+        allowContraband: true,
+        specialTag: 'badbatch'
+      },
+      {
+        shift: 4,
+        title: 'Ночь 4: Санитары на разрыв',
+        brief: 'В отделении бардак: санитары могут убежать в палату к буйному или повредить руку. Если помощи нет — крути буйного сам в мини-игре (2 попадания)!',
+        objectives: ['• Принять 6 пациентов', '• Самостоятельная фиксация, если санитар недоступен', '• Двойная седация особо буйным'],
+        count: 6,
+        allowBlood: true,
+        allowHti: true,
+        allowHardViolent: true,
+        allowDelirium: true,
+        allowAddict: true,
+        allowSeizure: true,
+        allowOrderlyEvent: true,
+        allowContraband: true,
+        specialTag: 'dirty'
+      },
+      {
+        shift: 5,
+        title: 'Ночь 5: Особый гость',
+        brief: 'Везут «важного человека» под чужим паспортом. Он в кризе (АД ≥200), жёстко буянит и пытается пронести коньяк. И как назло, санитары могут не успеть!',
+        objectives: ['• Принять 5 пациентов (включая VIP)', '• Проверить паспорт и сбить АД Магнезией', '• Усмирить VIP-гостя вязками + 2x седацией'],
+        count: 5,
+        allowBlood: true,
+        allowHti: true,
+        allowHardViolent: true,
+        allowDelirium: true,
+        allowAddict: true,
+        allowSeizure: true,
+        allowOrderlyEvent: true,
+        allowContraband: true,
+        specialTag: 'vip'
+      },
+      {
+        shift: 6,
+        title: 'Ночь 6: Пик отравлений',
+        brief: 'Половина района траванулась палёнкой и солями. Давление за 200, судороги, грязные ХТИ и буйные. Держись до утра!',
+        objectives: ['• Принять 6 тяжёлых пациентов', '• Магнезия в/в, капельницы и противосудорожные', '• Не допустить 3 выговоров'],
+        count: 6,
+        allowBlood: true,
+        allowHti: true,
+        allowHardViolent: true,
+        allowDelirium: true,
+        allowAddict: true,
+        allowSeizure: true,
+        allowOrderlyEvent: true,
+        allowContraband: true,
+        specialTag: 'crisis'
+      },
+      {
+        shift: 7,
+        title: 'Ночь 7: Поставщик',
+        brief: 'К нам попал сам торговец! Давление за 200, судороги, жёсткое буйство, улика в носках, а санитар только что убежал в палату! Свяжи сам, вколи Магнезию, противосудорожные и 2x седацию!',
+        objectives: ['• Принять 5 пациентов + Поставщика', '• Связать Поставщика самостоятельно', '• Найти улику в носках и закрыть дело'],
+        count: 5,
+        allowBlood: true,
+        allowHti: true,
+        allowHardViolent: true,
+        allowDelirium: true,
+        allowAddict: true,
+        allowSeizure: true,
+        allowOrderlyEvent: true,
+        allowContraband: true,
+        specialTag: 'finale'
+      }
+    ];
+
+    const NAMES_M = ['Сергей Петров', 'Иван Козлов', 'Дмитрий Волков', 'Олег Сидоров', 'Артём Морозов', 'Виктор Громов', 'Павел Белов', 'Николай Соколов'];
+    const NAMES_F = ['Елена Смирнова', 'Ольга Кузнецова', 'Татьяна Попова', 'Марина Новикова', 'Светлана Лебедева'];
+
+    const QUOTES_HONEST_LOW = [
+      'Выпил пару бокалов пива вечером, стало плохо с сердцем.',
+      'Сорвался вчера, 0.5 пива выпил и сам пришёл прокапаться.',
+      'Немного выпил на дне рождения, 0.7‰ где-то, честно.'
+    ];
+    const QUOTES_LIAR = [
+      'Да я всего 2 дня пил, и то лишь 1 литр пива!',
+      'Доктор, я вообще почти трезвый, только пивка глотнул!',
+      'Честное слово, одна рюмка за ужином, какая водка?!'
+    ];
+    const QUOTES_ADDICT = [
+      'Да у меня всё нормально! Не пил я вообще... Просто чешется всё и тени по углам шепчут...',
+      'В целом всё отлично, ни капли спиртного! Только жуки под кожей ползают, слышите?!',
+      'Я трезвый как стекло! Просто в глазах круги и кто-то за спиной стоит...'
+    ];
+    const QUOTES_DELIRIUM = [
+      'Вон зелёные черти по кафелю бегают... Слышь, я министр космоса!',
+      'Вы зачем мне в ухо радио включили?! Отключите голоса из розетки!',
+      'Тихо, они уже под столом сидят... Дай сигарету, я из разведки!'
+    ];
+    const QUOTES_VIOLENT = [
+      'ПОШЛИ ВСЕ ВОН! НЕ БУДУ Я НИКУДА ДУТЬ! ЩАС ТУТ ВСЁ РАЗНЕСУ!',
+      'УБЕРИ СВОЮ ТРУБКУ, МЕНЯ СИЛОЙ ПРИТАЩИЛИ! ОТПУСТИТЕ, УРОДЫ!',
+      'НЕ ПОДХОДИ КО МНЕ! ВЕСЬ ПРИЁМНИК ПЕРЕВЕРНУ, НЕ ДАМСЯ!'
+    ];
+    const QUOTES_SEIZURE = [
+      'А-а-а... трясёт всего... судороги сводят, помогите!',
+      'Грх... не могу руки разжать... всё тело сводит, голова раскалывается!'
+    ];
+
+    const ORDERLY_EXCUSES = [
+      'Санитар кричит из коридора: «Ой, я руку повредил, не могу помочь — вяжите сами!»',
+      'По рации крик: «Ой, в палате буйный разыгрался!» — санитар срочно убежал туда!'
+    ];
+
+    const CONTRABAND_ITEMS = [
+      { spot: 'pocket', label: 'Карман куртки', item: 'Чекушка водки' },
+      { spot: 'lining', label: 'Подкладка', item: 'Фляжка без этикетки' },
+      { spot: 'bag', label: 'Сумка / пакет', item: 'Банка «огурцов» со спиртом' },
+      { spot: 'socks', label: 'Носки / ботинки', item: 'Свёрток с веществом' }
+    ];
+
+    const BLOOD_TESTS = [
+      { type: 'ОАК', tube: 'Фиолетовая (ЭДТА)', color: '#a855f7' },
+      { type: 'Б/Х', tube: 'Красная (Биохимия)', color: '#ef4444' },
+      { type: 'Коагулограмма', tube: 'Голубая (Цитрат)', color: '#38bdf8' }
+    ];
+
+    // ================= STATE =================
+    const state = {
+      role: 'nurse',
+      mode: 'story',
+      shiftIndex: 0,
+      strikes: 0,
+      maxStrikes: 3,
+      energy: 100,
+      juniorSlow: false,
+      admittingBusy: false,
+      patientsDone: 0,
+      patientsTarget: 4,
+      activeTool: 'passport',
+      patient: null,
+      specialEvent: null,
+      passerbySeen: false,
+      headNurseSeen: false,
+      violentTimer: null,
+      violentLeft: 0,
+      ecgPhase: 0,
+      animFrame: null,
+      sliderGame: {
+        active: false,
+        mode: null, // 'blood' | 'restrain'
+        pos: 0,
+        dir: 1,
+        speed: 2.3,
+        targetStart: 38,
+        targetEnd: 62,
+        selectedTube: null,
+        raf: null
+      }
+    };
+
+    // ================= DOM HELPERS =================
+    const $ = (id) => document.getElementById(id);
+
+    function showToast(msg, type = 'info') {
+      const el = $('toast');
+      el.textContent = msg;
+      el.className = 'absolute top-14 left-3 right-3 z-50 pixel-box px-3 py-2 text-base text-center shadow-xl pointer-events-none ';
+      if (type === 'error') el.className += 'border-[#ef4444] bg-[#291010] text-[#fecaca]';
+      else if (type === 'success') el.className += 'border-[#38d973] bg-[#0f291c] text-[#bbf7d0]';
+      else if (type === 'warn') el.className += 'border-[#f5b942] bg-[#29200d] text-[#fef08a]';
+      else el.className += 'border-[#38bdf8] bg-[#0e2029] text-[#e0f2fe]';
+      el.classList.remove('hidden');
+      clearTimeout(showToast._t);
+      showToast._t = setTimeout(() => el.classList.add('hidden'), 2900);
+    }
+
+    function showScreen(name) {
+      ['screen-menu', 'screen-briefing', 'screen-game', 'screen-end'].forEach((id) => {
+        $(id).classList.add('hidden');
+      });
+      $(name).classList.remove('hidden');
+      if (name === 'screen-game') {
+        $('hud').classList.remove('hidden');
+      } else if (name === 'screen-menu') {
+        $('hud').classList.add('hidden');
+      }
+    }
+
+    // ================= PATIENT GENERATOR =================
+    function rand(min, max) {
+      return Math.floor(Math.random() * (max - min + 1)) + min;
+    }
+    function pick(arr) {
+      return arr[Math.floor(Math.random() * arr.length)];
+    }
+
+    function generatePatient(indexInShift) {
+      const shiftCfg = state.mode === 'story' ? STORY_SHIFTS[state.shiftIndex] : {
+        shift: Math.floor(state.patientsDone / 4) + 1,
+        allowBlood: true,
+        allowHti: true,
+        allowHardViolent: true,
+        allowDelirium: true,
+        allowAddict: true,
+        allowSeizure: true,
+        allowOrderlyEvent: true,
+        allowContraband: true,
+        specialTag: 'endless'
+      };
+
+      const isFemale = Math.random() < 0.28;
+      const realName = isFemale ? pick(NAMES_F) : pick(NAMES_M);
+      const realAge = rand(24, 62);
+
+      const isVip = shiftCfg.specialTag === 'vip' && indexInShift === shiftCfg.count - 1;
+      const isSupplier = shiftCfg.specialTag === 'finale' && indexInShift === shiftCfg.count - 1;
+
+      const passportFake = isVip ? true : (Math.random() < 0.24);
+      const passportName = passportFake ? (isFemale ? 'Анна Волкова' : 'Игорь Кравцов') : realName;
+      const passportAge = passportFake ? realAge + rand(6, 14) : realAge;
+
+      // Seizure crisis (АД >= 200 + судорожный синдром)
+      let isSeizure = false;
+      if (isSupplier) {
+        isSeizure = true;
+      } else if (shiftCfg.allowSeizure && Math.random() < 0.26) {
+        isSeizure = true;
+      }
+
+      // Addict archetype
+      let isAddict = false;
+      if (isSupplier) {
+        isAddict = true;
+      } else if (!isSeizure && shiftCfg.allowAddict && (shiftCfg.specialTag === 'badbatch' ? Math.random() < 0.55 : Math.random() < 0.25)) {
+        isAddict = true;
+      }
+
+      // Agitation level
+      let agitation = 'none';
+      if (isVip || isSupplier) {
+        agitation = 'violent';
+      } else if (isSeizure) {
+        agitation = 'violent'; // Seizures require restraint + anticonvulsant + sedation
+      } else if (isAddict) {
+        agitation = Math.random() < 0.35 && shiftCfg.allowHardViolent ? 'violent' : 'delirium';
+      } else {
+        const roll = Math.random();
+        if (shiftCfg.allowHardViolent && roll < 0.22) {
+          agitation = 'violent';
+        } else if (shiftCfg.allowDelirium && roll < 0.40) {
+          agitation = 'delirium';
+        }
+      }
+
+      const sedationNeeded = agitation === 'violent' && !isSeizure && (isVip || isSupplier || state.shiftIndex >= 3 || Math.random() < 0.5)
+        ? 2
+        : (agitation !== 'none' ? 1 : 0);
+
+      // Orderlies unavailable spontaneously
+      let orderliesUnavailable = false;
+      let orderliesExcuse = '';
+      if ((agitation === 'violent' || isSeizure || isAddict) && shiftCfg.allowOrderlyEvent) {
+        if (isSupplier || Math.random() < 0.38) {
+          orderliesUnavailable = true;
+          orderliesExcuse = pick(ORDERLY_EXCUSES);
+        }
+      }
+
+      // Breathalyzer & quotes
+      let bac = 0;
+      let isLying = false;
+      let quote = '';
+
+      if (isSeizure && !isSupplier) {
+        bac = +(0.4 + Math.random() * 1.1).toFixed(1);
+        quote = pick(QUOTES_SEIZURE);
+      } else if (isAddict && agitation !== 'violent') {
+        bac = 0.0;
+        quote = pick(QUOTES_ADDICT);
+      } else if (agitation === 'violent') {
+        bac = isAddict ? 0.0 : +(1.5 + Math.random() * 1.4).toFixed(1);
+        quote = isVip
+          ? 'ДА ТЫ ЗНАЕШЬ КТО Я?! НЕ БУДУ ДУТЬ В ЭТУ ДРЯНЬ! УБЕРИ РУКИ!'
+          : pick(QUOTES_VIOLENT);
+      } else if (agitation === 'delirium') {
+        bac = +(1.1 + Math.random() * 1.3).toFixed(1);
+        quote = pick(QUOTES_DELIRIUM);
+      } else if (shiftCfg.specialTag === 'liars' || Math.random() < 0.45) {
+        bac = +(1.4 + Math.random() * 1.6).toFixed(1);
+        isLying = true;
+        quote = pick(QUOTES_LIAR);
+      } else {
+        bac = +(0.2 + Math.random() * 0.8).toFixed(1);
+        quote = pick(QUOTES_HONEST_LOW);
+      }
+
+      // Vitals (BP >= 200 for seizure/VIP/crisis!)
+      let bpSys, bpDia;
+      if (isSeizure || isVip || isSupplier || (shiftCfg.allowSeizure && Math.random() < 0.22)) {
+        bpSys = rand(200, 224);
+        bpDia = rand(110, 125);
+      } else if (shiftCfg.specialTag === 'crisis' || Math.random() < 0.38) {
+        bpSys = rand(152, 188);
+        bpDia = rand(95, 108);
+      } else if (Math.random() < 0.55) {
+        bpSys = rand(125, 146);
+        bpDia = rand(82, 92);
+      } else {
+        bpSys = 120;
+        bpDia = 80;
+      }
+
+      let pulse;
+      if (isSupplier || isAddict || isSeizure || shiftCfg.specialTag === 'badbatch' || Math.random() < 0.40) {
+        pulse = rand(104, 136);
+      } else {
+        pulse = rand(62, 88);
+      }
+
+      const isDirty = isSupplier ? false : (shiftCfg.specialTag === 'dirty' ? Math.random() < 0.65 : Math.random() < 0.24);
+
+      let contraband = null;
+      if (isVip) {
+        contraband = { spot: 'bag', label: 'Сумка / пакет', item: 'Дорогая фляга коньяка' };
+      } else if (isSupplier) {
+        contraband = { spot: 'socks', label: 'Носки / ботинки', item: 'Улика: свёрток с порошком' };
+      } else if (isAddict) {
+        contraband = Math.random() < 0.75
+          ? { spot: 'socks', label: 'Носки / ботинки', item: 'Свёрток с веществом' }
+          : null;
+      } else if (shiftCfg.allowContraband && Math.random() < 0.42) {
+        contraband = pick(CONTRABAND_ITEMS);
+      }
+
+      let bloodOrder = null;
+      if (isSupplier) {
+        bloodOrder = BLOOD_TESTS[2];
+      } else if (shiftCfg.allowBlood && Math.random() < 0.34) {
+        bloodOrder = pick(BLOOD_TESTS);
+      }
+
+      let htiOrder = false;
+      let htiDirty = false;
+      if (isAddict || isSupplier) {
+        htiOrder = true;
+        htiDirty = true;
+      } else if (shiftCfg.allowHti && Math.random() < 0.34) {
+        htiOrder = true;
+        htiDirty = Math.random() < 0.45;
+      }
+
+      const skinTones = ['#f2c9a5', '#e5b58d', '#d9a17a', '#f5d5b8'];
+      const hairColors = ['#2c221e', '#593d2b', '#8c6b4f', '#6b7280', '#1e1b18'];
+      const shirtColors = ['#3b5998', '#4a5568', '#7c2d12', '#2f5e4e', '#6b21a8'];
+
+      return {
+        realName,
+        realAge,
+        isFemale,
+        isVip,
+        isSupplier,
+        isAddict,
+        isSeizure,
+        passportName,
+        passportAge,
+        passportFake,
+        quote,
+        bac,
+        isLying,
+        bpSys,
+        bpDia,
+        pulse,
+        isDirty,
+        cleaned: !isDirty,
+        agitation,
+        orderliesUnavailable,
+        orderliesExcuse,
+        selfRestrainHits: 0,
+        restrained: false,
+        sedationCount: 0,
+        sedationNeeded,
+        sedated: agitation === 'none',
+        contraband,
+        confiscated: !contraband,
+        searchedSpots: {},
+        bloodOrder,
+        bloodDone: !bloodOrder,
+        htiOrder,
+        htiDirty,
+        htiDone: false,
+        checkedPassport: false,
+        flaggedFakePassport: false,
+        checkedBreath: false,
+        flaggedLie: false,
+        checkedVitals: false,
+        gaveCaptopril: false,
+        gaveMagnesia: false, // Магнезия в/в струйно for BP >= 200
+        gaveAnaprilin: false,
+        gaveDetoxPill: false,
+        gaveAnticonvulsant: false,
+        gaveDrip: false,
+        skin: pick(skinTones),
+        hair: pick(hairColors),
+        shirt: isVip ? '#1e293b' : pick(shirtColors)
+      };
+    }
+
+    // ================= PIXEL ART CANVAS RENDERER =================
+    const canvas = $('game-canvas');
+    const ctx = canvas.getContext('2d');
+
+    function resizeCanvas() {
+      const wrap = $('stage-wrap');
+      if (!wrap) return;
+      const w = wrap.clientWidth;
+      const h = wrap.clientHeight;
+      if (w > 0 && h > 0) {
+        canvas.width = Math.floor(w / 2);
+        canvas.height = Math.floor(h / 2);
+      }
+    }
+
+    function drawPixelScene() {
+      const w = canvas.width;
+      const h = canvas.height;
+      if (!w || !h) return;
+
+      ctx.fillStyle = '#142328';
+      ctx.fillRect(0, 0, w, h);
+
+      const tileSize = 14;
+      for (let y = 0; y < h; y += tileSize) {
+        for (let x = 0; x < w; x += tileSize) {
+          ctx.fillStyle = ((x / tileSize + y / tileSize) % 2 === 0) ? '#182b31' : '#15262b';
+          ctx.fillRect(x, y, tileSize - 1, tileSize - 1);
+        }
+      }
+
+      ctx.fillStyle = '#253840';
+      ctx.fillRect(0, h - 22, w, 22);
+      ctx.fillStyle = '#385863';
+      ctx.fillRect(0, h - 22, w, 2);
+
+      const monX = w - 58;
+      const monY = 8;
+      ctx.fillStyle = '#091114';
+      ctx.fillRect(monX, monY, 50, 28);
+      ctx.strokeStyle = '#4d7887';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(monX, monY, 50, 28);
+
+      const cx = Math.floor(w / 2);
+      const baseY = h - 22;
+
+      if (state.specialEvent) {
+        const ev = state.specialEvent;
+        if (ev.type === 'headnurse') {
+          ctx.fillStyle = '#e2e8f0';
+          ctx.fillRect(cx - 20, baseY - 34, 40, 34);
+          ctx.fillStyle = '#f2c9a5';
+          ctx.fillRect(cx - 12, baseY - 64, 24, 26);
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(cx - 10, baseY - 72, 20, 8);
+          ctx.fillStyle = '#ef4444';
+          ctx.fillRect(cx - 2, baseY - 70, 4, 4);
+          ctx.fillStyle = '#0f172a';
+          ctx.fillRect(cx - 8, baseY - 54, 5, 3);
+          ctx.fillRect(cx + 3, baseY - 54, 5, 3);
+          ctx.fillRect(cx - 3, baseY - 53, 6, 1);
+          ctx.fillRect(cx - 4, baseY - 44, 8, 2);
+        } else if (ev.type === 'passerby') {
+          const jitter = ev.joked ? Math.round(Math.sin(Date.now() * 0.05) * 1) : 0;
+          const px = cx + jitter;
+          ctx.fillStyle = '#334155';
+          ctx.fillRect(px - 22, baseY - 32, 44, 32);
+          if (ev.joked) {
+            ctx.fillStyle = '#d97706';
+            ctx.fillRect(px - 23, baseY - 20, 46, 4);
+          }
+          ctx.fillStyle = '#f2c9a5';
+          ctx.fillRect(px - 13, baseY - 66, 26, 28);
+          ctx.fillStyle = '#475569';
+          ctx.fillRect(px - 14, baseY - 72, 28, 8);
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(px - 8, baseY - 55, 5, 4);
+          ctx.fillRect(px + 3, baseY - 55, 5, 4);
+          ctx.fillStyle = '#0f172a';
+          ctx.fillRect(px - 6, baseY - 54, 2, 2);
+          ctx.fillRect(px + 5, baseY - 54, 2, 2);
+          ctx.fillRect(px - 3, baseY - 44, 6, 3);
+        }
+        return;
+      }
+
+      const p = state.patient;
+      if (!p) return;
+
+      state.ecgPhase += (p.pulse > 100 || p.bpSys >= 200) ? 0.28 : 0.14;
+      ctx.strokeStyle = (p.pulse > 100 || p.bpSys >= 200) ? '#ef4444' : '#38d973';
+      ctx.beginPath();
+      for (let i = 0; i < 46; i++) {
+        const px = monX + 2 + i;
+        const t = (i + state.ecgPhase * 5) % 16;
+        let py = monY + 15;
+        if (t > 6 && t < 8) py -= 4;
+        else if (t >= 8 && t < 10) py += 5;
+        else if (t >= 10 && t < 12) py -= 9;
+        else if (t >= 12 && t < 14) py += 3;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.stroke();
+
+      const isAgitated = p.agitation !== 'none' && !p.sedated;
+      let jitterX = 0;
+      let jitterY = 0;
+      if (p.isSeizure && !p.gaveAnticonvulsant) {
+        jitterX = Math.round(Math.sin(Date.now() * 0.12) * 3);
+        jitterY = Math.round(Math.cos(Date.now() * 0.15) * 2);
+      } else if (p.agitation === 'violent' && !p.sedated && !p.restrained) {
+        jitterX = Math.round(Math.sin(Date.now() * 0.06) * 3);
+      } else if (p.agitation === 'delirium' && !p.sedated) {
+        jitterX = Math.round(Math.sin(Date.now() * 0.03) * 1);
+      }
+      const px = cx + jitterX;
+      const py = baseY + jitterY;
+
+      if (p.gaveDrip) {
+        ctx.fillStyle = '#94a3b8';
+        ctx.fillRect(px - 38, baseY - 76, 2, 76);
+        ctx.fillRect(px - 42, baseY - 76, 10, 2);
+        ctx.fillStyle = '#38bdf8';
+        ctx.fillRect(px - 42, baseY - 72, 7, 12);
+        ctx.fillStyle = '#e0f2fe';
+        ctx.fillRect(px - 41, baseY - 71, 5, 4);
+        ctx.strokeStyle = '#bae6fd';
+        ctx.beginPath();
+        ctx.moveTo(px - 38, baseY - 60);
+        ctx.lineTo(px - 22, baseY - 24);
+        ctx.stroke();
+      }
+
+      ctx.fillStyle = p.shirt;
+      ctx.fillRect(px - 22, py - 32, 44, 32);
+      ctx.fillStyle = '#cbd5e1';
+      ctx.fillRect(px - 8, py - 32, 16, 5);
+
+      if (p.restrained) {
+        ctx.fillStyle = '#d97706';
+        ctx.fillRect(px - 23, py - 22, 46, 4);
+        ctx.fillRect(px - 23, py - 12, 46, 4);
+        ctx.fillStyle = '#f59e0b';
+        ctx.fillRect(px - 4, py - 22, 8, 4);
+        ctx.fillRect(px - 4, py - 12, 8, 4);
+      }
+
+      ctx.fillStyle = p.skin;
+      ctx.fillRect(px - 6, py - 40, 12, 10);
+      ctx.fillRect(px - 14, py - 68, 28, 30);
+
+      ctx.fillStyle = p.hair;
+      ctx.fillRect(px - 15, py - 72, 30, 8);
+      if (p.isFemale) {
+        ctx.fillRect(px - 16, py - 66, 4, 24);
+        ctx.fillRect(px + 12, py - 66, 4, 24);
+      } else {
+        ctx.fillRect(px - 15, py - 66, 3, 8);
+        ctx.fillRect(px + 12, py - 66, 3, 8);
+      }
+
+      if (p.sedated && p.agitation !== 'none') {
+        ctx.fillStyle = '#1e293b';
+        ctx.fillRect(px - 9, py - 54, 5, 2);
+        ctx.fillRect(px + 4, py - 54, 5, 2);
+      } else {
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(px - 9, py - 56, 5, 4);
+        ctx.fillRect(px + 4, py - 56, 5, 4);
+        ctx.fillStyle = p.agitation === 'violent' ? '#dc2626' : (p.isAddict || p.agitation === 'delirium' ? '#a855f7' : '#0f172a');
+        ctx.fillRect(px - 7, py - 55, 2, 2);
+        ctx.fillRect(px + 6, py - 55, 2, 2);
+      }
+
+      ctx.fillStyle = p.hair;
+      if (p.agitation === 'violent' && !p.sedated) {
+        ctx.fillRect(px - 10, py - 59, 6, 2);
+        ctx.fillRect(px + 4, py - 59, 6, 2);
+      } else {
+        ctx.fillRect(px - 10, py - 60, 6, 1);
+        ctx.fillRect(px + 4, py - 60, 6, 1);
+      }
+
+      ctx.fillStyle = isAgitated ? '#7f1d1d' : '#9a5b4e';
+      if (p.agitation === 'violent' && !p.sedated) {
+        ctx.fillRect(px - 7, py - 47, 14, 5);
+      } else if (p.agitation === 'delirium' && !p.sedated) {
+        ctx.fillRect(px - 4, py - 46, 8, 3);
+      } else {
+        ctx.fillRect(px - 5, py - 45, 10, 2);
+      }
+
+      // Seizure lightning/convulsion indicator
+      if (p.isSeizure && !p.gaveAnticonvulsant) {
+        ctx.fillStyle = '#facc15';
+        ctx.fillRect(px - 22, py - 62, 3, 5);
+        ctx.fillRect(px - 20, py - 58, 3, 4);
+        ctx.fillRect(px + 19, py - 60, 3, 5);
+      }
+
+      if (p.isAddict && !p.sedated) {
+        const scratchY = Math.round(Math.sin(Date.now() * 0.025) * 3);
+        ctx.fillStyle = p.skin;
+        ctx.fillRect(px - 22, py - 26 + scratchY, 7, 5);
+        ctx.fillStyle = '#ef4444';
+        ctx.fillRect(px - 15, py - 25, 2, 4);
+        ctx.fillRect(px - 12, py - 23, 2, 3);
+      }
+
+      if (p.agitation === 'delirium' && !p.sedated) {
+        const floatY = Math.round(Math.sin(Date.now() * 0.008) * 2);
+        ctx.fillStyle = '#c084fc';
+        ctx.fillRect(px + 18, py - 72 + floatY, 3, 6);
+        ctx.fillRect(px + 18, py - 64 + floatY, 3, 2);
+      }
+
+      if (p.isDirty && !p.cleaned) {
+        ctx.fillStyle = '#5c4033';
+        ctx.fillRect(px - 10, py - 50, 4, 3);
+        ctx.fillRect(px + 5, py - 62, 5, 3);
+        ctx.fillRect(px - 16, py - 22, 7, 6);
+        ctx.fillRect(px + 8, py - 16, 8, 5);
+      }
+
+      if (p.isVip) {
+        ctx.fillStyle = '#020617';
+        ctx.fillRect(px - 11, py - 57, 9, 5);
+        ctx.fillRect(px + 2, py - 57, 9, 5);
+        ctx.fillRect(px - 2, py - 55, 4, 1);
+      }
+
+      if (p.bpSys >= 150 || p.pulse > 100) {
+        ctx.fillStyle = '#38bdf8';
+        ctx.fillRect(px + 12, py - 63, 2, 4);
+      }
+    }
+
+    function startRenderLoop() {
+      cancelAnimationFrame(state.animFrame);
+      function loop() {
+        drawPixelScene();
+        state.animFrame = requestAnimationFrame(loop);
+      }
+      loop();
+    }
+
+    // ================= HUD & VIOLENT TIMER =================
+    function updateHUD() {
+      const modeText = state.mode === 'story'
+        ? `НОЧЬ ${state.shiftIndex + 1}/7`
+        : 'БЕСКОНЕЧНАЯ';
+      $('hud-mode').textContent = modeText;
+
+      const progress = state.mode === 'story'
+        ? Math.min(1, state.patientsDone / state.patientsTarget)
+        : Math.min(1, (state.patientsDone % 12) / 12);
+      const totalMins = Math.floor(progress * 12 * 60);
+      const hr = (20 + Math.floor(totalMins / 60)) % 24;
+      const mn = totalMins % 60;
+      $('hud-clock').textContent = `${String(hr).padStart(2, '0')}:${String(mn).padStart(2, '0')}`;
+
+      $('hud-energy').textContent = `${state.energy}%`;
+      $('hud-energy').className = `pixel-font text-[9px] ${state.energy <= 35 ? 'text-[#ef4444]' : 'text-[#f5b942]'}`;
+      $('hud-junior-status').classList.toggle('hidden', !state.juniorSlow);
+
+      $('strikes-dots').textContent = `${state.strikes}/${state.maxStrikes}`;
+      $('hud-role').textContent = state.role === 'nurse' ? 'Медсестра Алина' : 'Медбрат Макс';
+      $('hud-score').textContent = state.mode === 'story'
+        ? `${state.patientsDone}/${state.patientsTarget}`
+        : `${state.patientsDone}`;
+    }
+
+    function stopViolentTimer() {
+      clearInterval(state.violentTimer);
+      state.violentTimer = null;
+      $('violent-bar-wrap').classList.add('hidden');
+      $('stage-wrap').classList.remove('shake-violent');
+    }
+
+    function startViolentTimer(p) {
+      stopViolentTimer();
+      const extraForTwoShots = p.sedationNeeded > 1 ? 2.5 : 0;
+      const extraForSelfRestrain = p.orderliesUnavailable ? 3.5 : 0;
+      const baseTime = (p.agitation === 'violent'
+        ? (state.role === 'orderly' ? 12.5 : 9.5)
+        : (state.role === 'orderly' ? 10.5 : 8.0)) + extraForTwoShots + extraForSelfRestrain;
+      state.violentLeft = baseTime;
+
+      if (p.isSeizure) {
+        $('violent-label').textContent = '⚠ СУДОРОГИ! ВЯЗКИ → ПРОТИВОСУДОРОЖНЫЕ → СЕДАЦИЯ!';
+      } else if (p.agitation === 'violent') {
+        $('violent-label').textContent = p.sedationNeeded > 1
+          ? '⚠ ОЧЕНЬ БУЙНЫЙ! ВЯЗКИ + 2 УКОЛА!'
+          : '⚠ ЖЁСТКОЕ БУЙСТВО! ВЯЗКИ + СЕДАЦИЯ!';
+      } else {
+        $('violent-label').textContent = '⚠ БРЕД/ГАЛЛЮЦИНАЦИИ! НУЖНА СЕДАЦИЯ!';
+      }
+
+      $('violent-bar-wrap').classList.remove('hidden');
+      if (p.agitation === 'violent' || p.isSeizure) {
+        $('stage-wrap').classList.add('shake-violent');
+      }
+      SFX.alarm();
+
+      state.violentTimer = setInterval(() => {
+        state.violentLeft -= 0.1;
+        if (state.violentLeft <= 0) {
+          stopViolentTimer();
+          if (state.patient && state.patient.agitation !== 'none' && !state.patient.sedated) {
+            state.patient.sedated = true;
+            state.patient.sedationCount = state.patient.sedationNeeded;
+            state.patient.restrained = true;
+            if (state.patient.isSeizure) state.patient.gaveAnticonvulsant = true;
+            addStrike(p.isSeizure
+              ? 'Вы не успели купировать судорожный синдром!'
+              : 'Пациент разгромил приёмный покой! Не успели связать и доколоть седацию.');
+            renderToolPanel();
+          }
+          return;
+        }
+        $('violent-timer-text').textContent = `${state.violentLeft.toFixed(1)}s`;
+        const pct = Math.max(0, (state.violentLeft / baseTime) * 100);
+        $('violent-bar-fill').style.width = `${pct}%`;
+      }, 100);
+    }
+
+    function addStrike(reason) {
+      SFX.error();
+      state.strikes += 1;
+      updateHUD();
+      showToast(`ВЫГОВОР (${state.strikes}/${state.maxStrikes}): ${reason}`, 'error');
+
+      if (state.strikes >= state.maxStrikes) {
+        stopViolentTimer();
+        stopSliderGame();
+        endGame(false, `Врач Виктор Сергеевич не выдержал: «Хватит! ${reason} Смена окончена, сдавай халат!»`);
+      }
+    }
+
+    // ================= SPECIAL STORY EVENTS =================
+    function renderSpecialEvent() {
+      const ev = state.specialEvent;
+      if (!ev) return;
+
+      $('tool-bar').classList.add('hidden');
+      $('admit-footer').classList.add('hidden');
+      $('doctor-banner').classList.add('hidden');
+      stopViolentTimer();
+      stopSliderGame();
+
+      const panel = $('tool-panel');
+
+      if (ev.type === 'passerby') {
+        $('patient-name-tag').textContent = 'Случайный прохожий:';
+        $('patient-quote').textContent = ev.joked
+          ? '«ААА! Я Ж ПРОСТО ЗА ПИВОМ ЗАШЁЛ! ЗА ЧТО ВЯЗКИ?!»'
+          : '«Это что, пивнушка или куда я попал?! Я вообще за пивом зашёл...»';
+
+        panel.innerHTML = `
+          <div class="pixel-box p-3 bg-[#0f1a1e] space-y-2.5">
+            <div class="pixel-font text-[9px] text-[#f5b942]">СЛУЧАЙНЫЙ ИНЦИДЕНТ</div>
+            <p class="text-base text-[#cfe4eb]">Мужик перепутал дверь с круглосуточным магазином. Что делаем?</p>
+            ${!ev.joked ? `
+              <button id="btn-ev-kick" class="pixel-btn w-full py-2.5 text-base bg-[#1c3d2e] border-[#38d973]">
+                👋 Выпроводить («Это наркология, магазин за углом!»)
+              </button>
+              <button id="btn-ev-joke" class="pixel-btn w-full py-2.5 text-base bg-[#2e1624] border-[#f472b6]">
+                😈 В шутку: Санитары + Седация («Клиент готов!»)
+              </button>
+            ` : `
+              <div class="p-2 bg-[#291522] border border-[#f472b6] text-base text-[#fbcfe8]">
+                Санитары скрутили бедолагу в шутку! Врач выглянул, посмеялся и велел отпустить его домой.
+              </div>
+              <button id="btn-ev-continue" class="pixel-btn w-full py-2.5 pixel-font text-[10px] bg-[#163642] border-[#38bdf8]">
+                ПРОДОЛЖИТЬ ПРИЁМ ▶
+              </button>
+            `}
+          </div>
+        `;
+
+        if (!ev.joked) {
+          $('btn-ev-kick').addEventListener('click', () => {
+            SFX.success();
+            showToast('Прохожий извинился и пошёл искать пивнушку.', 'info');
+            finishSpecialEvent();
+          });
+          $('btn-ev-joke').addEventListener('click', () => {
+            SFX.restrain();
+            ev.joked = true;
+            renderSpecialEvent();
+          });
+        } else {
+          $('btn-ev-continue').addEventListener('click', () => {
+            SFX.click();
+            finishSpecialEvent();
+          });
+        }
+      }
+
+      else if (ev.type === 'headnurse') {
+        $('patient-name-tag').textContent = 'Старшая медсестра:';
+        $('patient-quote').textContent = '«Почему тут так грязно?! У нас проверка скоро, быстро уберите!»';
+
+        panel.innerHTML = `
+          <div class="pixel-box p-3 bg-[#0f1a1e] space-y-2.5">
+            <div class="pixel-font text-[9px] text-[#ef4444]">ПРОВЕРКА СТАРШЕЙ МЕДСЕСТРЫ</div>
+            <p class="text-base text-[#cfe4eb]">В приёмнике никого нет, но старшая требует немедленной уборки.</p>
+            <button id="btn-clean-self" class="pixel-btn w-full py-2.5 text-left px-3 bg-[#163642] border-[#38bdf8]">
+              <div class="text-base font-bold text-white">🧹 Помыть самому (-45% ⚡ энергии)</div>
+              <div class="text-xs text-[#9ec3cf]">Энергия упадёт, зато приём пациентов останется быстрым</div>
+            </button>
+            <button id="btn-clean-junior" class="pixel-btn w-full py-2.5 text-left px-3 bg-[#29200d] border-[#f5b942]">
+              <div class="text-base font-bold text-white">📣 Вызвать младшую медсестру (⚡ сохранится)</div>
+              <div class="text-xs text-[#fef08a]">Энергия в норме, но она будет медленнее уводить в палату</div>
+            </button>
+          </div>
+        `;
+
+        $('btn-clean-self').addEventListener('click', () => {
+          SFX.wash();
+          state.energy = Math.max(10, state.energy - 45);
+          updateHUD();
+          showToast('Вы отмыли приёмник сами! Энергия -45%.', 'warn');
+          finishSpecialEvent();
+        });
+
+        $('btn-clean-junior').addEventListener('click', () => {
+          SFX.click();
+          state.juniorSlow = true;
+          updateHUD();
+          showToast('Младшая убралась, но теперь медленнее уводит пациентов в палату.', 'info');
+          finishSpecialEvent();
+        });
+      }
+    }
+
+    function finishSpecialEvent() {
+      state.specialEvent = null;
+      $('tool-bar').classList.remove('hidden');
+      $('admit-footer').classList.remove('hidden');
+      nextPatient(true);
+    }
+
+    // ================= TOOL PANELS =================
+    function renderToolPanel() {
+      if (state.specialEvent) {
+        renderSpecialEvent();
+        return;
+      }
+      const p = state.patient;
+      if (!p) return;
+      const panel = $('tool-panel');
+      stopSliderGame();
+
+      document.querySelectorAll('.tool-tab').forEach((btn) => {
+        btn.classList.toggle('active-tab', btn.dataset.tool === state.activeTool);
+      });
+
+      if (state.activeTool === 'passport') {
+        p.checkedPassport = true;
+        const nurseHint = state.role === 'nurse' && p.passportFake
+          ? `<div class="text-sm text-[#f5b942] mt-1">👁 Перк «Острый глаз»: возраст/ФИО не бьются с базой!</div>`
+          : '';
+        panel.innerHTML = `
+          <div class="pixel-box p-2.5 bg-[#0f1a1e]">
+            <div class="flex justify-between items-center border-b border-[#2c464f] pb-1.5 mb-2">
+              <span class="pixel-font text-[9px] text-[#38bdf8]">ПАСПОРТ РФ</span>
+              <span class="text-sm text-[#89aab5]">Серия 45 18 № 742910</span>
+            </div>
+            <div class="grid grid-cols-2 gap-2 text-base">
+              <div><span class="text-[#789aa6]">ФИО (база):</span><br><b>${p.realName}</b></div>
+              <div><span class="text-[#789aa6]">В паспорте:</span><br><b class="${p.passportFake && state.role === 'nurse' ? 'text-[#f5b942]' : ''}">${p.passportName}</b></div>
+              <div><span class="text-[#789aa6]">Возраст (база):</span> <b>${p.realAge}</b></div>
+              <div><span class="text-[#789aa6]">В паспорте:</span> <b class="${p.passportFake && state.role === 'nurse' ? 'text-[#f5b942]' : ''}">${p.passportAge}</b></div>
+            </div>
+            ${nurseHint}
+          </div>
+          <div class="mt-2.5 flex gap-2">
+            <button id="btn-flag-fake" class="pixel-btn flex-1 py-2 text-base ${p.flaggedFakePassport ? 'bg-[#451a1a] border-[#ef4444]' : ''}">
+              ${p.flaggedFakePassport ? '✓ Отмечено: ПОДДЕЛКА' : '⚠ Отметить подделку'}
+            </button>
+          </div>
+        `;
+        $('btn-flag-fake').addEventListener('click', () => {
+          SFX.click();
+          p.flaggedFakePassport = !p.flaggedFakePassport;
+          renderToolPanel();
+        });
+      }
+
+      else if (state.activeTool === 'breath') {
+        if (p.agitation === 'violent' && !p.restrained && !p.sedated) {
+          panel.innerHTML = `
+            <div class="pixel-box p-3 bg-[#261012] border-[#ef4444] text-center">
+              <div class="pixel-font text-[9px] text-[#fca5a5] mb-2">АЛКОТЕСТЕР ЗАБЛОКИРОВАН</div>
+              <p class="text-base text-[#fecaca] mb-2">Пациент орёт или бьётся в судорогах — выдох взять невозможно!</p>
+              <p class="text-sm text-[#f5b942]">Перейдите во вкладку <b>«Укол/Кровь»</b> → сначала <b>на вязки</b> и <b>седируйте</b>.</p>
+            </div>
+          `;
+          return;
+        }
+
+        const bacColor = p.bac <= 1.0 ? 'text-[#38d973]' : 'text-[#ef4444]';
+        let bacStatus = p.bac <= 1.0 ? 'Допустимо (≤ 1.0‰)' : 'Опьянение (> 1.0‰)';
+        if (p.bac === 0 && p.isAddict) {
+          bacStatus = '0.0‰, но чешется и галлюцинации — берите ХТИ!';
+        } else if (p.bac > 2.0) {
+          bacStatus = 'Сильное (> 2.0‰ — нужен Тиамин+Сорбент!)';
+        }
+        panel.innerHTML = `
+          <div class="pixel-box p-3 bg-[#0f1a1e] text-center">
+            <div class="pixel-font text-[9px] text-[#38bdf8] mb-2">АЛКОТЕСТЕР «ДРАГЕР-П»</div>
+            ${!p.checkedBreath ? `
+              <p class="text-base text-[#9ec3cf] mb-3">Попросите пациента сделать глубокий выдох в трубку.</p>
+              <button id="btn-blow" class="pixel-btn px-5 py-2.5 pixel-font text-[10px] bg-[#163642] border-[#38bdf8]">
+                ВЗЯТЬ ВЫДОХ
+              </button>
+            ` : `
+              <div class="pixel-font text-2xl ${bacColor} my-1">${p.bac.toFixed(1)} ‰</div>
+              <div class="text-base ${p.isAddict ? 'text-[#c084fc]' : bacColor} mb-2">${bacStatus}</div>
+              <div class="text-sm text-[#9ec3cf] bg-[#0a1214] p-1.5 border border-[#253b42]">
+                Слова пациента: «${p.quote}»
+              </div>
+              <button id="btn-flag-lie" class="pixel-btn w-full mt-2.5 py-2 text-base ${p.flaggedLie ? 'bg-[#472c12] border-[#f5b942]' : ''}">
+                ${p.flaggedLie ? '✓ Записано в карту: ВРЁТ О ВЫПИТОМ' : '✍ Записать в карту: Врёт (пил крепче/дольше)'}
+              </button>
+            `}
+          </div>
+        `;
+        if (!p.checkedBreath) {
+          $('btn-blow').addEventListener('click', () => {
+            SFX.beep();
+            p.checkedBreath = true;
+            renderToolPanel();
+          });
+        } else {
+          $('btn-flag-lie').addEventListener('click', () => {
+            SFX.click();
+            p.flaggedLie = !p.flaggedLie;
+            renderToolPanel();
+          });
+        }
+      }
+
+      else if (state.activeTool === 'vitals') {
+        const bpText = p.bpSys >= 200
+          ? 'КРИЗ ≥200! Магнезия в/в!'
+          : (p.bpSys >= 150 ? 'Каптоприл!' : (p.bpSys > 120 ? 'До 150 — не трогать' : 'Норма'));
+
+        panel.innerHTML = `
+          <div class="pixel-box p-2.5 bg-[#0f1a1e] space-y-2.5">
+            <div>
+              <div class="pixel-font text-[9px] text-[#38bdf8] mb-1.5">ЭКГ, ДАВЛЕНИЕ И ПУЛЬС</div>
+              ${!p.checkedVitals ? `
+                <button id="btn-measure" class="pixel-btn w-full py-2 pixel-font text-[9px] bg-[#163642] border-[#38bdf8]">
+                  СНЯТЬ ПОКАЗАТЕЛИ АД И ЭКГ
+                </button>
+              ` : `
+                <div class="grid grid-cols-2 gap-2 text-center">
+                  <div class="bg-[#0a1214] p-1.5 border border-[#2c464f]">
+                    <div class="text-xs text-[#89aab5]">Давление (АД)</div>
+                    <div class="pixel-font text-sm mt-0.5 ${p.bpSys >= 200 ? 'text-[#f43f5e]' : (p.bpSys >= 150 ? 'text-[#ef4444]' : (p.bpSys > 120 ? 'text-[#f5b942]' : 'text-[#38d973]'))}">
+                      ${p.bpSys}/${p.bpDia}
+                    </div>
+                    <div class="text-xs ${p.bpSys >= 200 ? 'text-[#fda4af] font-bold' : 'text-[#789aa6]'}">${bpText}</div>
+                  </div>
+                  <div class="bg-[#0a1214] p-1.5 border border-[#2c464f]">
+                    <div class="text-xs text-[#89aab5]">Пульс (ЭКГ)</div>
+                    <div class="pixel-font text-sm mt-0.5 ${p.pulse > 100 ? 'text-[#ef4444]' : 'text-[#38d973]'}">
+                      ${p.pulse} уд/м
+                    </div>
+                    <div class="text-xs text-[#789aa6]">${p.pulse > 100 ? 'Анаприлин!' : 'Норма (60-80)'}</div>
+                  </div>
+                </div>
+              `}
+            </div>
+
+            <div class="border-t border-[#294048] pt-2">
+              <div class="flex justify-between items-center mb-1">
+                <span class="pixel-font text-[9px] text-[#f5b942]">МАНИПУЛЯЦИИ: ХТИ (НАРКОТИКИ)</span>
+                <span class="text-xs ${p.htiOrder ? 'text-[#f5b942]' : 'text-[#789aa6]'}">${p.htiOrder ? 'Основание есть!' : 'По желанию'}</span>
+              </div>
+              ${!p.htiDone ? `
+                <button id="btn-hti" class="pixel-btn w-full py-2 text-base bg-[#1f293d] border-[#60a5fa]">
+                  🧪 Взять ХТИ (экспресс-тест на наркотики)
+                </button>
+              ` : `
+                <div class="p-2 border text-center ${p.htiDirty ? 'bg-[#3b1212] border-[#ef4444] text-[#fecaca]' : 'bg-[#0f291c] border-[#38d973] text-[#bbf7d0]'}">
+                  <div class="pixel-font text-[10px]">ХТИ: ${p.htiDirty ? 'ГРЯЗНО (ОБНАРУЖЕНО ВЕЩЕСТВО)' : 'ЧИСТО (ОТРИЦАТЕЛЬНО)'}</div>
+                  <div class="text-sm mt-0.5">${p.htiDirty ? 'Срочно: Капельница + Противосудорожные + Вязки + Осмотр носков!' : 'Следов веществ не обнаружено.'}</div>
+                </div>
+              `}
+            </div>
+          </div>
+        `;
+        if (!p.checkedVitals) {
+          $('btn-measure').addEventListener('click', () => {
+            SFX.beep();
+            p.checkedVitals = true;
+            renderToolPanel();
+          });
+        }
+        if (!p.htiDone) {
+          $('btn-hti').addEventListener('click', () => {
+            SFX.beep();
+            p.htiDone = true;
+            if (p.htiDirty) showToast('ХТИ ГРЯЗНО! Нужны капельница, противосудорожные и вязки!', 'warn');
+            else showToast('ХТИ: Чисто.', 'success');
+            renderToolPanel();
+          });
+        }
+      }
+
+      else if (state.activeTool === 'meds') {
+        panel.innerHTML = `
+          <div class="pixel-box p-2 bg-[#0f1a1e]">
+            <div class="pixel-font text-[9px] text-[#f5b942] mb-1.5">ТАБЛЕТКИ, УКОЛЫ И КАПЕЛЬНИЦА</div>
+            <div class="space-y-1">
+              <div class="flex items-center justify-between bg-[#0a1214] px-2 py-1 border border-[#2c464f]">
+                <div>
+                  <div class="text-sm font-bold text-white">💊 Каптоприл</div>
+                  <div class="text-xs text-[#89aab5]">При АД 150–199 мм рт. ст.</div>
+                </div>
+                <button id="btn-captopril" class="pixel-btn px-2.5 py-0.5 text-sm ${p.gaveCaptopril ? 'bg-[#1c3d2e] border-[#38d973]' : ''}">
+                  ${p.gaveCaptopril ? '✓ Дано' : 'Дать'}
+                </button>
+              </div>
+
+              <div class="flex items-center justify-between bg-[#0a1214] px-2 py-1 border border-[#f43f5e]">
+                <div>
+                  <div class="text-sm font-bold text-[#fda4af]">💉 Магнезия в/в струйно</div>
+                  <div class="text-xs text-[#fecdd3]">Магния сульфат при АД ≥ 200</div>
+                </div>
+                <button id="btn-magnesia" class="pixel-btn px-2.5 py-0.5 text-sm ${p.gaveMagnesia ? 'bg-[#4c1121] border-[#f43f5e]' : ''}">
+                  ${p.gaveMagnesia ? '✓ Введено' : 'Ввести'}
+                </button>
+              </div>
+
+              <div class="flex items-center justify-between bg-[#0a1214] px-2 py-1 border border-[#2c464f]">
+                <div>
+                  <div class="text-sm font-bold text-white">💊 Анаприлин</div>
+                  <div class="text-xs text-[#89aab5]">При пульсе &gt; 100 уд/мин</div>
+                </div>
+                <button id="btn-anaprilin" class="pixel-btn px-2.5 py-0.5 text-sm ${p.gaveAnaprilin ? 'bg-[#1c3d2e] border-[#38d973]' : ''}">
+                  ${p.gaveAnaprilin ? '✓ Дано' : 'Дать'}
+                </button>
+              </div>
+
+              <div class="flex items-center justify-between bg-[#0a1214] px-2 py-1 border border-[#2c464f]">
+                <div>
+                  <div class="text-sm font-bold text-white">💊 Тиамин (B1) + Сорбент</div>
+                  <div class="text-xs text-[#89aab5]">При опьянении &gt; 2.0‰</div>
+                </div>
+                <button id="btn-detox-pill" class="pixel-btn px-2.5 py-0.5 text-sm ${p.gaveDetoxPill ? 'bg-[#1c3d2e] border-[#38d973]' : ''}">
+                  ${p.gaveDetoxPill ? '✓ Дано' : 'Дать'}
+                </button>
+              </div>
+
+              <div class="flex items-center justify-between bg-[#0a1214] px-2 py-1 border border-[#a855f7]">
+                <div>
+                  <div class="text-sm font-bold text-[#e9d5ff]">💊 Противосудорожные</div>
+                  <div class="text-xs text-[#c084fc]">При судорогах (после вязок!) или ХТИ+</div>
+                </div>
+                <button id="btn-anticonvulsant" class="pixel-btn px-2.5 py-0.5 text-sm ${p.gaveAnticonvulsant ? 'bg-[#3b1f54] border-[#c084fc]' : ''}">
+                  ${p.gaveAnticonvulsant ? '✓ Дано' : 'Дать'}
+                </button>
+              </div>
+
+              <div class="flex items-center justify-between bg-[#0a1214] px-2 py-1 border border-[#38bdf8]">
+                <div>
+                  <div class="text-sm font-bold text-[#7dd3fc]">💧 Капельница (Детокс)</div>
+                  <div class="text-xs text-[#89aab5]">Срочно при грязном ХТИ</div>
+                </div>
+                <button id="btn-drip" class="pixel-btn px-2.5 py-0.5 text-sm ${p.gaveDrip ? 'bg-[#163642] border-[#38bdf8]' : ''}">
+                  ${p.gaveDrip ? '✓ Капает' : 'Ставить'}
+                </button>
+              </div>
+            </div>
+          </div>
+        `;
+        $('btn-captopril').addEventListener('click', () => { SFX.pill(); p.gaveCaptopril = !p.gaveCaptopril; renderToolPanel(); });
+        $('btn-magnesia').addEventListener('click', () => { SFX.pill(); p.gaveMagnesia = !p.gaveMagnesia; renderToolPanel(); });
+        $('btn-anaprilin').addEventListener('click', () => { SFX.pill(); p.gaveAnaprilin = !p.gaveAnaprilin; renderToolPanel(); });
+        $('btn-detox-pill').addEventListener('click', () => { SFX.pill(); p.gaveDetoxPill = !p.gaveDetoxPill; renderToolPanel(); });
+        $('btn-anticonvulsant').addEventListener('click', () => {
+          if (p.isSeizure && !p.restrained) {
+            SFX.error();
+            showToast('Судороги! Сначала зафиксируйте пациента на вязки, потом противосудорожные!', 'warn');
+            return;
+          }
+          SFX.pill();
+          p.gaveAnticonvulsant = !p.gaveAnticonvulsant;
+          renderToolPanel();
+        });
+        $('btn-drip').addEventListener('click', () => {
+          SFX.wash();
+          p.gaveDrip = !p.gaveDrip;
+          if (p.gaveDrip) showToast('Капельница детокс подключена!', 'info');
+          renderToolPanel();
+        });
+      }
+
+      else if (state.activeTool === 'search') {
+        const spots = CONTRABAND_ITEMS;
+        panel.innerHTML = `
+          <div class="pixel-box p-2.5 bg-[#0f1a1e]">
+            <div class="pixel-font text-[9px] text-[#38bdf8] mb-2">ДОСМОТР ЛИЧНЫХ ВЕЩЕЙ И НОСКОВ</div>
+            <div class="grid grid-cols-2 gap-2">
+              ${spots.map((s) => {
+                const checked = p.searchedSpots[s.spot];
+                const hasItem = p.contraband && p.contraband.spot === s.spot;
+                const hint = state.role === 'nurse' && hasItem && !checked ? 'border-[#f5b942]' : '';
+                let label = s.label;
+                let cls = '';
+                if (checked) {
+                  if (hasItem && !p.confiscated) {
+                    label = `⚠ ${p.contraband.item}`;
+                    cls = 'bg-[#451a1a] border-[#ef4444] text-[#fecaca]';
+                  } else if (hasItem && p.confiscated) {
+                    label = '✓ Изъято';
+                    cls = 'bg-[#1c3d2e] border-[#38d973]';
+                  } else {
+                    label = '✓ Чисто';
+                    cls = 'opacity-60';
+                  }
+                }
+                return `<button data-spot="${s.spot}" class="spot-btn pixel-btn p-2 text-sm leading-tight ${hint} ${cls}">${label}</button>`;
+              }).join('')}
+            </div>
+            ${p.contraband && p.searchedSpots[p.contraband.spot] && !p.confiscated ? `
+              <button id="btn-confiscate" class="pixel-btn w-full mt-2.5 py-2 pixel-font text-[9px] bg-[#451a1a] border-[#ef4444] text-white">
+                ИЗЪЯТЬ В СЕЙФ ВЕЩДОКОВ
+              </button>
+            ` : ''}
+          </div>
+        `;
+        document.querySelectorAll('.spot-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            SFX.click();
+            p.searchedSpots[btn.dataset.spot] = true;
+            renderToolPanel();
+          });
+        });
+        if ($('btn-confiscate')) {
+          $('btn-confiscate').addEventListener('click', () => {
+            SFX.success();
+            p.confiscated = true;
+            showToast(`Изъято: ${p.contraband.item}`, 'success');
+            renderToolPanel();
+          });
+        }
+      }
+
+      else if (state.activeTool === 'procedures') {
+        const sedText = p.sedationNeeded > 1
+          ? `💉 Седация (${p.sedationCount}/${p.sedationNeeded})`
+          : (p.sedated && p.agitation !== 'none' ? '💉 Седирован' : '💉 Седация');
+
+        const orderlyLabel = p.restrained
+          ? '🦺 На вязках'
+          : (p.orderliesUnavailable ? `🪢 Сам (${p.selfRestrainHits}/2)` : '🦺 Санитары');
+
+        const showSelfRestrainMiniGame = p.orderliesUnavailable && !p.restrained && (p.agitation === 'violent' || p.isSeizure || p.isAddict);
+
+        panel.innerHTML = `
+          <div class="pixel-box p-2.5 bg-[#0f1a1e] space-y-2">
+            <div class="pixel-font text-[9px] text-[#38bdf8]">УСМИРЕНИЕ, ГИГИЕНА И КРОВЬ</div>
+
+            ${p.orderliesUnavailable && !p.restrained ? `
+              <div class="bg-[#2e1e12] border border-[#f59e0b] px-2 py-1 text-xs text-[#fde68a]">
+                ${p.orderliesExcuse}
+              </div>
+            ` : ''}
+
+            <div class="grid grid-cols-3 gap-1.5">
+              <button id="btn-orderlies" class="pixel-btn py-2 px-1 text-sm leading-tight ${p.restrained ? 'bg-[#472c12] border-[#f59e0b]' : 'bg-[#2e1e12] border-[#f59e0b]'}">
+                ${orderlyLabel}
+              </button>
+              <button id="btn-sedation" class="pixel-btn py-2 px-1 text-sm leading-tight ${p.sedated && p.agitation !== 'none' ? 'bg-[#1c3d2e] border-[#38d973]' : 'bg-[#2e1624] border-[#f472b6]'}">
+                ${sedText}
+              </button>
+              <button id="btn-wash" class="pixel-btn py-2 px-1 text-sm leading-tight ${p.cleaned ? 'opacity-50' : 'bg-[#163642] border-[#38bdf8]'}">
+                🧼 ${p.cleaned ? 'Чистый' : 'Отмыть'}
+              </button>
+            </div>
+
+            ${showSelfRestrainMiniGame ? `
+              <div class="bg-[#1a1109] border border-[#f59e0b] p-2">
+                <div class="flex justify-between text-xs text-[#fde68a] mb-1">
+                  <span>Сам на вязки: поймай зону <b>2 раза</b>!</span>
+                  <b>${p.selfRestrainHits}/2</b>
+                </div>
+                <div class="relative h-5 bg-[#1b2b30] border border-[#385863] mb-1.5 overflow-hidden">
+                  <div id="slider-zone" class="absolute top-0 bottom-0 bg-[#f59e0b]/45 border-x border-[#f59e0b]"></div>
+                  <div id="slider-cursor" class="absolute top-0 bottom-0 w-1.5 bg-[#ef4444]" style="left: 0%"></div>
+                </div>
+                <button id="btn-self-restrain-hit" class="pixel-btn w-full py-1.5 pixel-font text-[9px] bg-[#472c12] border-[#f59e0b]">
+                  СХВАТИТЬ И СВЯЗАТЬ! (${p.selfRestrainHits}/2)
+                </button>
+              </div>
+            ` : (p.bloodOrder ? `
+              <div class="bg-[#0a1214] border border-[#2c464f] p-2">
+                <div class="flex justify-between items-center text-sm mb-1">
+                  <span>Анализ крови: <b class="text-[#f5b942]">${p.bloodOrder.type}</b></span>
+                  <span class="${p.bloodDone ? 'text-[#38d973]' : 'text-[#ef4444]'}">${p.bloodDone ? '✓ Сдано' : 'Не сдано'}</span>
+                </div>
+                ${!p.bloodDone ? `
+                  <div class="text-xs text-[#9ec3cf] mb-1">1. Пробирка (${p.bloodOrder.tube}):</div>
+                  <div class="grid grid-cols-3 gap-1.5 mb-1.5">
+                    ${BLOOD_TESTS.map((t) => `
+                      <button data-tube="${t.type}" class="tube-btn pixel-btn py-1 text-xs ${state.sliderGame.selectedTube === t.type ? 'active-tab' : ''}">
+                        <span style="color:${t.color}">●</span> ${t.type}
+                      </button>
+                    `).join('')}
+                  </div>
+                  <div class="relative h-5 bg-[#1b2b30] border border-[#385863] mb-1.5 overflow-hidden">
+                    <div id="slider-zone" class="absolute top-0 bottom-0 bg-[#38d973]/40 border-x border-[#38d973]"></div>
+                    <div id="slider-cursor" class="absolute top-0 bottom-0 w-1.5 bg-[#ef4444]" style="left: 0%"></div>
+                  </div>
+                  <button id="btn-draw-blood" class="pixel-btn w-full py-1.5 pixel-font text-[9px] bg-[#3b1515] border-[#ef4444]">
+                    ВЗЯТЬ КРОВЬ!
+                  </button>
+                ` : ''}
+              </div>
+            ` : `
+              <div class="text-sm text-[#789aa6] bg-[#0a1214] p-2 border border-[#22353b]">
+                Анализы крови этому пациенту врач не назначал.
+              </div>
+            `)}
+          </div>
+        `;
+
+        $('btn-orderlies').addEventListener('click', () => {
+          if (p.agitation === 'violent' || p.isSeizure || p.isAddict) {
+            if (p.restrained) {
+              showToast('Пациент уже зафиксирован на вязках.', 'info');
+            } else if (p.orderliesUnavailable) {
+              showToast('Санитары недоступны! Жмите «СХВАТИТЬ И СВЯЗАТЬ!» внизу!', 'warn');
+            } else {
+              SFX.restrain();
+              p.restrained = true;
+              $('stage-wrap').classList.remove('shake-violent');
+              showToast(p.isSeizure
+                ? 'На вязках! Теперь дайте Противосудорожные, потом Седацию!'
+                : 'Санитары скрутили на вязки! Теперь колите Седацию!', 'info');
+              renderToolPanel();
+            }
+          } else if (p.agitation === 'delirium') {
+            showToast('Он просто несёт бред — вязки не нужны, колите седацию!', 'warn');
+          } else {
+            addStrike('Вы вызвали санитаров на вязки для спокойного пациента!');
+          }
+        });
+
+        $('btn-sedation').addEventListener('click', () => {
+          if (p.isSeizure) {
+            if (!p.restrained) {
+              SFX.error();
+              showToast('Судороги! Порядок: 1) На вязки → 2) Противосудорожные → 3) Седация!', 'warn');
+              return;
+            }
+            if (!p.gaveAnticonvulsant) {
+              SFX.error();
+              showToast('Сначала дайте Противосудорожные во вкладке «Табл/Кап»!', 'warn');
+              return;
+            }
+            if (!p.sedated) {
+              SFX.success();
+              p.sedationCount = 1;
+              p.sedated = true;
+              stopViolentTimer();
+              showToast('Судороги и возбуждение полностью купированы!', 'success');
+              renderToolPanel();
+            }
+            return;
+          }
+
+          if (p.agitation === 'violent') {
+            if (!p.restrained) {
+              SFX.error();
+              showToast('Он вырывается и кидается! Сначала вязки!', 'warn');
+              return;
+            }
+            if (!p.sedated) {
+              p.sedationCount += 1;
+              if (p.sedationCount < p.sedationNeeded) {
+                SFX.pill();
+                showToast(`Одного укола мало! Очень буйный — колите ещё (${p.sedationCount}/${p.sedationNeeded})!`, 'warn');
+              } else {
+                SFX.success();
+                p.sedated = true;
+                stopViolentTimer();
+                showToast('Буйство полностью купировано!', 'success');
+              }
+              renderToolPanel();
+            }
+          } else if (p.agitation === 'delirium') {
+            if (!p.sedated) {
+              SFX.success();
+              p.sedationCount = 1;
+              p.sedated = true;
+              stopViolentTimer();
+              showToast('Бред/галлюцинации купированы седацией!', 'success');
+              renderToolPanel();
+            }
+          } else {
+            addStrike('Вы укололи седацию спокойному пациенту — ему стало плохо!');
+          }
+        });
+
+        $('btn-wash').addEventListener('click', () => {
+          if (!p.cleaned) {
+            SFX.wash();
+            p.cleaned = true;
+            showToast('Санобработка проведена!', 'success');
+            renderToolPanel();
+          }
+        });
+
+        if (showSelfRestrainMiniGame) {
+          startSliderGame('restrain');
+          $('btn-self-restrain-hit').addEventListener('click', () => {
+            const pos = state.sliderGame.pos;
+            if (pos >= state.sliderGame.targetStart && pos <= state.sliderGame.targetEnd) {
+              p.selfRestrainHits += 1;
+              if (p.selfRestrainHits >= 2) {
+                SFX.restrain();
+                p.restrained = true;
+                stopSliderGame();
+                $('stage-wrap').classList.remove('shake-violent');
+                showToast(p.isSeizure
+                  ? 'Вы сами связали пациента! Теперь Противосудорожные → Седация!'
+                  : 'Вы сами скрутили буйного на вязки! Теперь Седация!', 'success');
+              } else {
+                SFX.beep();
+                showToast('Отлично! Поймайте ещё 1 раз, чтобы затянуть вязки!', 'info');
+              }
+              renderToolPanel();
+            } else {
+              SFX.error();
+              showToast('Вырвался! Попадите по жёлтой зоне!', 'warn');
+            }
+          });
+        } else if (p.bloodOrder && !p.bloodDone) {
+          startSliderGame('blood');
+          document.querySelectorAll('.tube-btn').forEach((btn) => {
+            btn.addEventListener('click', () => {
+              SFX.click();
+              state.sliderGame.selectedTube = btn.dataset.tube;
+              document.querySelectorAll('.tube-btn').forEach((b) => b.classList.toggle('active-tab', b === btn));
+            });
+          });
+          $('btn-draw-blood').addEventListener('click', () => {
+            if (state.sliderGame.selectedTube !== p.bloodOrder.type) {
+              SFX.error();
+              showToast(`Неверная пробирка! Нужна: ${p.bloodOrder.tube}`, 'warn');
+              return;
+            }
+            const pos = state.sliderGame.pos;
+            if (pos >= state.sliderGame.targetStart && pos <= state.sliderGame.targetEnd) {
+              SFX.success();
+              p.bloodDone = true;
+              stopSliderGame();
+              showToast(`Анализ (${p.bloodOrder.type}) успешно взят!`, 'success');
+              renderToolPanel();
+            } else {
+              SFX.error();
+              showToast('Мимо вены! Попробуйте поймать зелёную зону.', 'warn');
+            }
+          });
+        }
+      }
+    }
+
+    function startSliderGame(mode) {
+      stopSliderGame();
+      state.sliderGame.mode = mode;
+      let width = 24;
+      let speed = 2.2;
+      if (mode === 'blood') {
+        const baseW = state.role === 'nurse' ? 34 : 22;
+        width = state.energy <= 35 ? Math.max(14, baseW - 6) : baseW;
+        speed = 2.2;
+      } else if (mode === 'restrain') {
+        width = state.role === 'orderly' ? 32 : 24;
+        speed = state.role === 'orderly' ? 2.6 : 3.2;
+      }
+      state.sliderGame.speed = speed;
+      state.sliderGame.targetStart = 50 - width / 2;
+      state.sliderGame.targetEnd = 50 + width / 2;
+      state.sliderGame.pos = 0;
+      state.sliderGame.dir = 1;
+
+      const zone = $('slider-zone');
+      if (zone) {
+        zone.style.left = `${state.sliderGame.targetStart}%`;
+        zone.style.width = `${width}%`;
+      }
+
+      function tick() {
+        const cursor = $('slider-cursor');
+        if (!cursor) return;
+        state.sliderGame.pos += state.sliderGame.dir * state.sliderGame.speed;
+        if (state.sliderGame.pos >= 98) { state.sliderGame.pos = 98; state.sliderGame.dir = -1; }
+        if (state.sliderGame.pos <= 0) { state.sliderGame.pos = 0; state.sliderGame.dir = 1; }
+        cursor.style.left = `${state.sliderGame.pos}%`;
+        state.sliderGame.raf = requestAnimationFrame(tick);
+      }
+      state.sliderGame.raf = requestAnimationFrame(tick);
+    }
+
+    function stopSliderGame() {
+      if (state.sliderGame.raf) {
+        cancelAnimationFrame(state.sliderGame.raf);
+        state.sliderGame.raf = null;
+      }
+    }
+
+    // ================= ADMIT & VALIDATION =================
+    function admitPatient() {
+      if (state.admittingBusy || state.specialEvent) return;
+      const p = state.patient;
+      if (!p) return;
+
+      const finishAdmit = () => {
+        state.admittingBusy = false;
+        $('btn-admit').disabled = false;
+        $('btn-admit').textContent = '✓ В ПАЛАТУ';
+
+        const errors = [];
+
+        if (p.isSeizure && (!p.restrained || !p.gaveAnticonvulsant || !p.sedated)) {
+          errors.push('Судорожный синдром не купирован (вязки → противосудорожные → седация)');
+        } else if (p.agitation === 'violent' && (!p.restrained || !p.sedated)) {
+          errors.push('Буйство не купировано (нужны вязки + все уколы седации)');
+        } else if (p.agitation === 'delirium' && !p.sedated) {
+          errors.push('Не купирован бред/галлюцинации (нужна седация)');
+        }
+
+        if (p.isDirty && !p.cleaned) errors.push('Пациент грязный (нет санобработки)');
+        if (!p.checkedBreath) errors.push('Не взят выдох алкотестером');
+        if (p.isLying && !p.flaggedLie) errors.push('Пациент врал о выпитом (не отмечено)');
+        if (p.passportFake && !p.flaggedFakePassport) errors.push('Пропущен поддельный паспорт');
+        if (!p.checkedVitals) errors.push('Не сняты АД и пульс');
+
+        // BP validation: >= 200 -> Magnesia IV, 150-199 -> Captopril
+        if (p.bpSys >= 200) {
+          if (!p.gaveMagnesia) errors.push('АД ≥200: не введена Магнезия в/в струйно!');
+        } else if (p.bpSys >= 150) {
+          if (!p.gaveCaptopril) errors.push('АД ≥150: не дали Каптоприл');
+          if (p.gaveMagnesia) errors.push('АД <200: Магнезия в/в не требовалась');
+        } else {
+          if (p.gaveCaptopril) errors.push('АД <150: Каптоприл был лишним');
+          if (p.gaveMagnesia) errors.push('АД <200: Магнезия в/в была лишней');
+        }
+
+        if (p.pulse > 100 && !p.gaveAnaprilin) errors.push('Пульс >100: не дали Анаприлин');
+        if (p.pulse <= 100 && p.gaveAnaprilin) errors.push('Пульс ≤100: Анаприлин был лишним');
+        if (p.bac > 2.0 && !p.gaveDetoxPill) errors.push('Выдох >2.0‰: не дали Тиамин (B1) + Сорбент');
+
+        if (p.htiOrder && !p.htiDone) errors.push('Не взят анализ ХТИ (на наркотики)');
+        if (p.htiDone && p.htiDirty) {
+          if (!p.gaveDrip) errors.push('ХТИ грязно: не поставлена капельница!');
+          if (!p.gaveAnticonvulsant) errors.push('ХТИ грязно: не даны противосудорожные!');
+          if (!p.restrained) errors.push('Наркомания с галлюцинациями: не зафиксирован на вязки!');
+        } else if (!p.isSeizure) {
+          if (p.gaveDrip) errors.push('Капельница поставлена без грязного ХТИ');
+          if (p.gaveAnticonvulsant) errors.push('Противосудорожные даны без показаний');
+        }
+
+        if (p.contraband && !p.confiscated) errors.push(`Пронёс запрещёнку (${p.contraband.item})`);
+        if (p.bloodOrder && !p.bloodDone) errors.push(`Не сдан анализ крови (${p.bloodOrder.type})`);
+
+        stopViolentTimer();
+        stopSliderGame();
+
+        if (errors.length > 0) {
+          addStrike(errors[0]);
+          if (state.strikes >= state.maxStrikes) return;
+        } else {
+          SFX.success();
+          showToast('Пациент оформлен в палату без замечаний!', 'success');
+        }
+
+        state.patientsDone += 1;
+        updateHUD();
+
+        if (state.mode === 'story' && state.patientsDone >= state.patientsTarget) {
+          if (state.shiftIndex < STORY_SHIFTS.length - 1) {
+            endGame(true, `Смена ${state.shiftIndex + 1} закрыта! Врач Виктор Сергеевич кивает: «Неплохо отработали, отдыхай до следующей ночи».`);
+          } else {
+            endGame(true, 'ФИНАЛ КАМПАНИИ! Поставщик задержан, улики и анализы переданы полиции. Наркология №4 спасена, а вы получаете должность старшего дежурного!');
+          }
+          return;
+        }
+
+        if (state.mode === 'endless' && state.patientsDone >= 12) {
+          endGame(true, '08:00 УТРА! Вы продержались всю бесконечную ночную смену и успешно передали дежурство!');
+          return;
+        }
+
+        nextPatient();
+      };
+
+      if (state.juniorSlow) {
+        state.admittingBusy = true;
+        $('btn-admit').disabled = true;
+        $('btn-admit').textContent = '🐢 Младшая уводит в палату...';
+        stopViolentTimer();
+        setTimeout(finishAdmit, 1400);
+      } else {
+        finishAdmit();
+      }
+    }
+
+    function nextPatient(skipEvents = false) {
+      if (!skipEvents && state.patientsDone >= 1) {
+        if (!state.passerbySeen && (state.shiftIndex >= 1 || state.mode === 'endless') && Math.random() < 0.35) {
+          state.passerbySeen = true;
+          state.specialEvent = { type: 'passerby', joked: false };
+          renderSpecialEvent();
+          return;
+        }
+        if (!state.headNurseSeen && (state.shiftIndex >= 2 || state.mode === 'endless') && Math.random() < 0.35) {
+          state.headNurseSeen = true;
+          state.specialEvent = { type: 'headnurse' };
+          renderSpecialEvent();
+          return;
+        }
+      }
+
+      const p = generatePatient(state.patientsDone);
+      state.patient = p;
+      state.activeTool = 'passport';
+
+      $('patient-name-tag').textContent = `${p.passportName} (${p.passportAge}):`;
+      $('patient-quote').textContent = `«${p.quote}»`;
+
+      const orders = [];
+      if (p.isSeizure) orders.push('СУДОРОГИ (вязки→противосуд.→седация)');
+      if (p.htiOrder) orders.push('ХТИ (наркотики)');
+      if (p.bloodOrder) orders.push(`${p.bloodOrder.type} (${p.bloodOrder.tube})`);
+      if (p.orderliesUnavailable) orders.push('Санитары недоступны!');
+
+      if (orders.length > 0) {
+        $('doctor-banner-text').textContent = orders.join(' • ');
+        $('doctor-banner').classList.remove('hidden');
+      } else {
+        $('doctor-banner').classList.add('hidden');
+      }
+
+      if (p.agitation !== 'none' || p.isSeizure) {
+        startViolentTimer(p);
+      } else {
+        stopViolentTimer();
+      }
+
+      renderToolPanel();
+    }
+
+    // ================= FLOW CONTROL =================
+    function startShift(shiftIdx) {
+      state.shiftIndex = shiftIdx;
+      state.strikes = 0;
+      state.energy = 100;
+      state.juniorSlow = false;
+      state.admittingBusy = false;
+      state.patientsDone = 0;
+      state.specialEvent = null;
+      state.passerbySeen = false;
+      state.headNurseSeen = false;
+      state.maxStrikes = state.role === 'orderly' ? 4 : 3;
+
+      $('tool-bar').classList.remove('hidden');
+      $('admit-footer').classList.remove('hidden');
+
+      if (state.mode === 'story') {
+        const cfg = STORY_SHIFTS[shiftIdx];
+        state.patientsTarget = cfg.count;
+        $('brief-tag').textContent = `СЮЖЕТ • НОЧЬ ${cfg.shift} ИЗ 7`;
+        $('brief-title').textContent = cfg.title;
+        $('brief-text').textContent = cfg.brief;
+        $('brief-objectives').innerHTML = cfg.objectives.map((o) => `<div>${o}</div>`).join('');
+        showScreen('screen-briefing');
+      } else {
+        state.patientsTarget = 12;
+        beginPlay();
+      }
+    }
+
+    function beginPlay() {
+      showScreen('screen-game');
+      resizeCanvas();
+      startRenderLoop();
+      updateHUD();
+      nextPatient();
+    }
+
+    function endGame(victory, desc) {
+      showScreen('screen-end');
+      $('end-icon').textContent = victory ? '🏆' : '🚨';
+      $('end-title').textContent = victory ? 'СМЕНА ЗАВЕРШЕНА' : `УВОЛЬНЕНИЕ (${state.strikes}/${state.maxStrikes} ВЫГ.)`;
+      $('end-title').className = `pixel-font text-sm leading-relaxed mb-2 ${victory ? 'text-[#38d973]' : 'text-[#ef4444]'}`;
+      $('end-desc').textContent = desc;
+      $('end-count').textContent = state.patientsDone;
+      $('end-strikes').textContent = `${state.strikes}/${state.maxStrikes}`;
+
+      const nextBtn = $('btn-next-or-retry');
+      if (victory && state.mode === 'story' && state.shiftIndex < STORY_SHIFTS.length - 1) {
+        nextBtn.textContent = `СЛЕДУЮЩАЯ НОЧЬ (${state.shiftIndex + 2}/7)`;
+        nextBtn.dataset.action = 'next';
+      } else {
+        nextBtn.textContent = 'СЫГРАТЬ ЗАНОВО';
+        nextBtn.dataset.action = 'retry';
+      }
+    }
+
+    // ================= EVENT LISTENERS =================
+    $('pick-nurse').addEventListener('click', () => {
+      SFX.click();
+      state.role = 'nurse';
+      $('pick-nurse').classList.add('active-tab');
+      $('pick-orderly').classList.remove('active-tab');
+    });
+
+    $('pick-orderly').addEventListener('click', () => {
+      SFX.click();
+      state.role = 'orderly';
+      $('pick-orderly').classList.add('active-tab');
+      $('pick-nurse').classList.remove('active-tab');
+    });
+
+    $('btn-start-story').addEventListener('click', () => {
+      SFX.click();
+      state.mode = 'story';
+      startShift(0);
+    });
+
+    $('btn-start-endless').addEventListener('click', () => {
+      SFX.click();
+      state.mode = 'endless';
+      startShift(0);
+    });
+
+    $('btn-begin-shift').addEventListener('click', () => {
+      SFX.click();
+      beginPlay();
+    });
+
+    document.querySelectorAll('.tool-tab').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        SFX.click();
+        state.activeTool = btn.dataset.tool;
+        renderToolPanel();
+      });
+    });
+
+    $('btn-admit').addEventListener('click', admitPatient);
+
+    $('btn-next-or-retry').addEventListener('click', () => {
+      SFX.click();
+      const act = $('btn-next-or-retry').dataset.action;
+      if (act === 'next') {
+        startShift(state.shiftIndex + 1);
+      } else {
+        startShift(state.mode === 'story' ? state.shiftIndex : 0);
+      }
+    });
+
+    $('btn-to-menu').addEventListener('click', () => {
+      SFX.click();
+      stopViolentTimer();
+      stopSliderGame();
+      showScreen('screen-menu');
+    });
+
+    $('btn-mute').addEventListener('click', () => {
+      const m = SFX.toggleMute();
+      $('btn-mute').textContent = m ? '🔇' : '🔊';
+    });
+
+    $('btn-protocol').addEventListener('click', () => {
+      SFX.click();
+      $('modal-protocol').classList.remove('hidden');
+    });
+
+    $('btn-close-protocol').addEventListener('click', () => {
+      SFX.click();
+      $('modal-protocol').classList.add('hidden');
+    });
+
+    window.addEventListener('resize', resizeCanvas);
+    window.onload = () => {
+      resizeCanvas();
+    };
+  </script>
+</body>
+</html>
